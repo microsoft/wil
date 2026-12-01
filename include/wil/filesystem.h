@@ -136,11 +136,13 @@ inline bool try_get_parent_path_range(_In_ PCWSTR path, _Out_ size_t* parentPath
 
 //! Creates the specified directory along with any missing parent directories, as needed.
 //! @param path The directory to create; missing intermediate directories are created as well.
+//! @param securityAttributes Optional security attributes applied to every directory this call creates. Directories that
+//! already exist are not changed.
 //! @return `S_OK` on success (including when the directory already exists), or a failure `HRESULT` from an underlying call to
 //! `CreateDirectoryW`.
-inline HRESULT CreateDirectoryDeepNoThrow(PCWSTR path) WI_NOEXCEPT
+inline HRESULT CreateDirectoryDeepNoThrow(PCWSTR path, _In_opt_ LPSECURITY_ATTRIBUTES securityAttributes = nullptr) WI_NOEXCEPT
 {
-    if (::CreateDirectoryW(path, nullptr))
+    if (::CreateDirectoryW(path, securityAttributes))
     {
         return S_OK;
     }
@@ -154,8 +156,8 @@ inline HRESULT CreateDirectoryDeepNoThrow(PCWSTR path) WI_NOEXCEPT
             wistd::unique_ptr<wchar_t[]> parent(new (std::nothrow) wchar_t[parentLength + 1]);
             RETURN_IF_NULL_ALLOC(parent.get());
             RETURN_IF_FAILED(StringCchCopyNW(parent.get(), parentLength + 1, path, parentLength));
-            RETURN_IF_FAILED(CreateDirectoryDeepNoThrow(parent.get())); // recurs
-            if (::CreateDirectoryW(path, nullptr))
+            RETURN_IF_FAILED(CreateDirectoryDeepNoThrow(parent.get(), securityAttributes)); // recurs
+            if (::CreateDirectoryW(path, securityAttributes))
             {
                 return S_OK;
             }
@@ -182,9 +184,10 @@ inline HRESULT CreateDirectoryDeepNoThrow(PCWSTR path) WI_NOEXCEPT
 //! Creates a directory along with any missing parent directories, throwing on failure.
 //! The exception-based counterpart to @ref CreateDirectoryDeepNoThrow; see that function for details.
 //! @param path The directory to create, together with any missing intermediate directories.
-inline void CreateDirectoryDeep(PCWSTR path)
+//! @param securityAttributes Optional security attributes applied to every directory this call creates.
+inline void CreateDirectoryDeep(PCWSTR path, _In_opt_ LPSECURITY_ATTRIBUTES securityAttributes = nullptr)
 {
-    THROW_IF_FAILED(CreateDirectoryDeepNoThrow(path));
+    THROW_IF_FAILED(CreateDirectoryDeepNoThrow(path, securityAttributes));
 }
 #endif // WIL_ENABLE_EXCEPTIONS
 
