@@ -761,6 +761,11 @@ namespace details
                 //      callback.
 
                 WaitForThreadpoolIoCallbacks(tpIo, TRUE);
+
+                // Close the directory handle before closing the thread pool I/O, as
+                // CloseThreadpoolIo documents.
+
+                m_folderHandle.reset();
                 CloseThreadpoolIo(tpIo);
             }
         }
