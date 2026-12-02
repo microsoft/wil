@@ -215,12 +215,12 @@ public:
     //! @{
 
     //! Default constructor (holds nullptr).
-    com_ptr_t() WI_NOEXCEPT : m_ptr(nullptr)
+    __WI_LIBCPP_CONSTEXPR com_ptr_t() WI_NOEXCEPT : m_ptr(nullptr)
     {
     }
 
     //! Implicit construction from nullptr_t (holds nullptr).
-    com_ptr_t(wistd::nullptr_t) WI_NOEXCEPT : com_ptr_t()
+    __WI_LIBCPP_CONSTEXPR com_ptr_t(wistd::nullptr_t) WI_NOEXCEPT : com_ptr_t()
     {
     }
 
