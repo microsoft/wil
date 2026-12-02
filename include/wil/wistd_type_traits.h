@@ -1353,13 +1353,13 @@ using remove_all_extents_t = typename remove_all_extents<_Tp>::type;
 // decay
 
 template <class _Up, bool>
-struct __decay
+struct __libcpp_decay
 {
     typedef typename remove_cv<_Up>::type type;
 };
 
 template <class _Up>
-struct __decay<_Up, true>
+struct __libcpp_decay<_Up, true>
 {
 public:
     typedef typename conditional<
@@ -1375,7 +1375,7 @@ private:
     typedef typename remove_reference<_Tp>::type _Up;
 
 public:
-    typedef typename __decay<_Up, __is_referenceable<_Up>::value>::type type;
+    typedef typename __libcpp_decay<_Up, __is_referenceable<_Up>::value>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -2124,64 +2124,64 @@ struct __apply_cv<_Tp&, _Up, true, true>
 };
 
 template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
-struct __make_signed{};
+struct __libcpp_make_signed{};
 
 template <class _Tp>
-struct __make_signed<_Tp, true>
+struct __libcpp_make_signed<_Tp, true>
 {
     typedef typename __find_first<__signed_types, sizeof(_Tp)>::type type;
 };
 
 template <>
-struct __make_signed<bool, true>{};
+struct __libcpp_make_signed<bool, true>{};
 template <>
-struct __make_signed<signed short, true>
+struct __libcpp_make_signed<signed short, true>
 {
     typedef short type;
 };
 template <>
-struct __make_signed<unsigned short, true>
+struct __libcpp_make_signed<unsigned short, true>
 {
     typedef short type;
 };
 template <>
-struct __make_signed<signed int, true>
+struct __libcpp_make_signed<signed int, true>
 {
     typedef int type;
 };
 template <>
-struct __make_signed<unsigned int, true>
+struct __libcpp_make_signed<unsigned int, true>
 {
     typedef int type;
 };
 template <>
-struct __make_signed<signed long, true>
+struct __libcpp_make_signed<signed long, true>
 {
     typedef long type;
 };
 template <>
-struct __make_signed<unsigned long, true>
+struct __libcpp_make_signed<unsigned long, true>
 {
     typedef long type;
 };
 template <>
-struct __make_signed<signed long long, true>
+struct __libcpp_make_signed<signed long long, true>
 {
     typedef long long type;
 };
 template <>
-struct __make_signed<unsigned long long, true>
+struct __libcpp_make_signed<unsigned long long, true>
 {
     typedef long long type;
 };
 #ifndef __WI_LIBCPP_HAS_NO_INT128
 template <>
-struct __make_signed<__int128_t, true>
+struct __libcpp_make_signed<__int128_t, true>
 {
     typedef __int128_t type;
 };
 template <>
-struct __make_signed<__uint128_t, true>
+struct __libcpp_make_signed<__uint128_t, true>
 {
     typedef __int128_t type;
 };
@@ -2190,7 +2190,7 @@ struct __make_signed<__uint128_t, true>
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS make_signed
 {
-    typedef typename __apply_cv<_Tp, typename __make_signed<typename remove_cv<_Tp>::type>::type>::type type;
+    typedef typename __apply_cv<_Tp, typename __libcpp_make_signed<typename remove_cv<_Tp>::type>::type>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -2199,64 +2199,64 @@ using make_signed_t = typename make_signed<_Tp>::type;
 #endif
 
 template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
-struct __make_unsigned{};
+struct __libcpp_make_unsigned{};
 
 template <class _Tp>
-struct __make_unsigned<_Tp, true>
+struct __libcpp_make_unsigned<_Tp, true>
 {
     typedef typename __find_first<__unsigned_types, sizeof(_Tp)>::type type;
 };
 
 template <>
-struct __make_unsigned<bool, true>{};
+struct __libcpp_make_unsigned<bool, true>{};
 template <>
-struct __make_unsigned<signed short, true>
+struct __libcpp_make_unsigned<signed short, true>
 {
     typedef unsigned short type;
 };
 template <>
-struct __make_unsigned<unsigned short, true>
+struct __libcpp_make_unsigned<unsigned short, true>
 {
     typedef unsigned short type;
 };
 template <>
-struct __make_unsigned<signed int, true>
+struct __libcpp_make_unsigned<signed int, true>
 {
     typedef unsigned int type;
 };
 template <>
-struct __make_unsigned<unsigned int, true>
+struct __libcpp_make_unsigned<unsigned int, true>
 {
     typedef unsigned int type;
 };
 template <>
-struct __make_unsigned<signed long, true>
+struct __libcpp_make_unsigned<signed long, true>
 {
     typedef unsigned long type;
 };
 template <>
-struct __make_unsigned<unsigned long, true>
+struct __libcpp_make_unsigned<unsigned long, true>
 {
     typedef unsigned long type;
 };
 template <>
-struct __make_unsigned<signed long long, true>
+struct __libcpp_make_unsigned<signed long long, true>
 {
     typedef unsigned long long type;
 };
 template <>
-struct __make_unsigned<unsigned long long, true>
+struct __libcpp_make_unsigned<unsigned long long, true>
 {
     typedef unsigned long long type;
 };
 #ifndef __WI_LIBCPP_HAS_NO_INT128
 template <>
-struct __make_unsigned<__int128_t, true>
+struct __libcpp_make_unsigned<__int128_t, true>
 {
     typedef __uint128_t type;
 };
 template <>
-struct __make_unsigned<__uint128_t, true>
+struct __libcpp_make_unsigned<__uint128_t, true>
 {
     typedef __uint128_t type;
 };
@@ -2265,7 +2265,7 @@ struct __make_unsigned<__uint128_t, true>
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS make_unsigned
 {
-    typedef typename __apply_cv<_Tp, typename __make_unsigned<typename remove_cv<_Tp>::type>::type>::type type;
+    typedef typename __apply_cv<_Tp, typename __libcpp_make_unsigned<typename remove_cv<_Tp>::type>::type>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
