@@ -1,6 +1,8 @@
 #include "pch.h"
 
 #include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
 #include <winstring.h> // For wil::unique_hstring
 
 #include <wil/common.h>
@@ -41,6 +43,49 @@ static bool FileExists(_In_ PCWSTR path)
     DWORD dwAttrib = GetFileAttributesW(path);
 
     return (dwAttrib != INVALID_FILE_ATTRIBUTES);
+}
+
+static bool IsDaclProtected(PCWSTR path)
+{
+    wil::unique_hlocal_security_descriptor descriptor;
+    if (GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, nullptr, nullptr, descriptor.put()) != ERROR_SUCCESS)
+    {
+        return false;
+    }
+
+    SECURITY_DESCRIPTOR_CONTROL control{};
+    DWORD revision{};
+    REQUIRE(GetSecurityDescriptorControl(descriptor.get(), &control, &revision));
+    return WI_IsFlagSet(control, SE_DACL_PROTECTED);
+}
+
+TEST_CASE("FileSystemTests::CreateDirectoryWithSecurityAttributes", "[filesystem]")
+{
+    wchar_t basePath[MAX_PATH];
+    REQUIRE(GetTempPathW(ARRAYSIZE(basePath), basePath));
+    REQUIRE_SUCCEEDED(PathCchAppend(basePath, ARRAYSIZE(basePath), L"FileSystemSecurityTests"));
+    REQUIRE_FALSE(DirectoryExists(basePath));
+
+    // A protected DACL does not inherit from the parent, so it is easy to tell apart from the default
+    SECURITY_ATTRIBUTES securityAttributes{sizeof(securityAttributes), nullptr, FALSE};
+    REQUIRE(ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        L"D:P(A;OICI;GA;;;BA)(A;OICI;GA;;;SY)", SDDL_REVISION_1, &securityAttributes.lpSecurityDescriptor, nullptr));
+    auto freeDescriptor = wil::scope_exit([&] {
+        LocalFree(securityAttributes.lpSecurityDescriptor);
+    });
+
+    wchar_t childPath[MAX_PATH];
+    REQUIRE_SUCCEEDED(StringCchCopyW(childPath, ARRAYSIZE(childPath), basePath));
+    REQUIRE_SUCCEEDED(PathCchAppend(childPath, ARRAYSIZE(childPath), L"folder1\\folder2"));
+
+    auto scopeGuard = wil::scope_exit([&] {
+        wil::RemoveDirectoryRecursiveNoThrow(basePath);
+    });
+
+    REQUIRE_SUCCEEDED(wil::CreateDirectoryDeepNoThrow(childPath, &securityAttributes));
+    REQUIRE(DirectoryExists(childPath));
+    REQUIRE(IsDaclProtected(childPath));
+    REQUIRE(IsDaclProtected(basePath)); // the missing parents get the attributes too
 }
 
 TEST_CASE("FileSystemTests::CreateDirectory", "[filesystem]")
