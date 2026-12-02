@@ -47,18 +47,15 @@ static bool FileExists(_In_ PCWSTR path)
 
 static bool IsDaclProtected(PCWSTR path)
 {
-    PSECURITY_DESCRIPTOR descriptor = nullptr;
-    if (GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, nullptr, nullptr, &descriptor) != ERROR_SUCCESS)
+    wil::unique_hlocal_security_descriptor descriptor;
+    if (GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, nullptr, nullptr, descriptor.put()) != ERROR_SUCCESS)
     {
         return false;
     }
-    auto freeDescriptor = wil::scope_exit([&] {
-        LocalFree(descriptor);
-    });
 
     SECURITY_DESCRIPTOR_CONTROL control{};
     DWORD revision{};
-    REQUIRE(GetSecurityDescriptorControl(descriptor, &control, &revision));
+    REQUIRE(GetSecurityDescriptorControl(descriptor.get(), &control, &revision));
     return WI_IsFlagSet(control, SE_DACL_PROTECTED);
 }
 
