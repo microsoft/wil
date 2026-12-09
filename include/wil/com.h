@@ -215,12 +215,12 @@ public:
     //! @{
 
     //! Default constructor (holds nullptr).
-    com_ptr_t() WI_NOEXCEPT : m_ptr(nullptr)
+    __WI_LIBCPP_CONSTEXPR com_ptr_t() WI_NOEXCEPT : m_ptr(nullptr)
     {
     }
 
     //! Implicit construction from nullptr_t (holds nullptr).
-    com_ptr_t(wistd::nullptr_t) WI_NOEXCEPT : com_ptr_t()
+    __WI_LIBCPP_CONSTEXPR com_ptr_t(wistd::nullptr_t) WI_NOEXCEPT : com_ptr_t()
     {
     }
 
@@ -1126,7 +1126,7 @@ inline bool operator<=(const ::Microsoft::WRL::ComPtr<TLeft>& left, const com_pt
 
 // raw COM pointer support
 //
-// Use these for convenience and to avoid unnecessary AddRef/Release cyles when using raw
+// Use these for convenience and to avoid unnecessary AddRef/Release cycles when using raw
 // pointers to access STL containers. Specify std::less<> to benefit from operator<.
 //
 // Example: std::set<wil::com_ptr<IUnknown>, std::less<>> set;

@@ -159,7 +159,7 @@ WI_ODR_PRAGMA("WIL_FreeMemory", "0")
 // RESULT_DIAGNOSTICS_LEVEL
 // This define controls the level of diagnostic instrumentation that is built into the binary as a
 // byproduct of using the macros.  The amount of diagnostic instrumentation that is supplied is
-// a trade-off between diagnosibility of issues and code size and performance.  The modes are:
+// a trade-off between diagnosability of issues and code size and performance.  The modes are:
 //      0   - No diagnostics, smallest & fastest (subject to tail-merge)
 //      1   - No diagnostics, unique call sites for each macro (defeat's tail-merge)
 //      2   - Line number
@@ -248,6 +248,9 @@ WI_ODR_PRAGMA("WIL_FreeMemory", "0")
 #endif
 #ifndef RESULT_NORETURN_RESULT
 #define RESULT_NORETURN_RESULT(expr) (void)(expr);
+#endif
+#ifndef RESULT_FASTFAIL
+#define RESULT_FASTFAIL(code) __fastfail(code)
 #endif
 /// @endcond
 
@@ -2592,7 +2595,7 @@ namespace details
             g_pfnRaiseFailFastException(exr, ctxt, flags);
         }
         // if not, as a best effort, we are just going to call the intrinsic.
-        __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+        RESULT_FASTFAIL(FAST_FAIL_FATAL_APP_EXIT);
     }
 
 #if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP | WINAPI_PARTITION_SYSTEM)
@@ -4373,8 +4376,8 @@ namespace details
 
     // Returns true if a debugger should be considered to be connected.
     // Modules can force this on through setting g_fIsDebuggerPresent explicitly (useful for live debugging),
-    // they can provide a callback function by setting g_pfnIsDebuggerPresent (useful for kernel debbugging),
-    // and finally the user-mode check (IsDebuggerPrsent) is checked. IsDebuggerPresent is a fast call
+    // they can provide a callback function by setting g_pfnIsDebuggerPresent (useful for kernel debugging),
+    // and finally the user-mode check (IsDebuggerPresent) is checked. IsDebuggerPresent is a fast call.
     inline bool IsDebuggerPresent()
     {
         return g_fIsDebuggerPresent ||
@@ -6621,12 +6624,12 @@ namespace details
 
         __RFF_DIRECT_NORET_METHOD(void, FailFastImmediate_Unexpected)() WI_NOEXCEPT
         {
-            __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+            RESULT_FASTFAIL(FAST_FAIL_FATAL_APP_EXIT);
         }
 
         __RFF_INTERNAL_NORET_METHOD(_FailFastImmediate_Unexpected)() WI_NOEXCEPT
         {
-            __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+            RESULT_FASTFAIL(FAST_FAIL_FATAL_APP_EXIT);
         }
 
         _Post_satisfies_(return == hr) _When_(FAILED(hr), _Analysis_noreturn_)

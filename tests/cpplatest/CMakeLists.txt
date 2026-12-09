@@ -21,8 +21,8 @@ target_sources(witest.cpplatest PRIVATE
     ${COMMON_SOURCES}
     ${DOWNLEVEL_SOURCES}
     ${WINRT_SOURCES}
-    ${WIN11_DESTKTOP_SOURCES}
-    ${CPP20_SOURCES}
+    ${WIN11_DESKTOP_SOURCES}
+    ${COROUTINE_SOURCES}
     )
 
 # For things like intellisense in VS code and making clang-tidy not take an excruciatingly long time, only use this

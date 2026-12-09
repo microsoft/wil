@@ -22,8 +22,9 @@
 
 #pragma warning(push)
 #pragma warning(disable : 26135 26110) // Missing locking annotation, Caller failing to hold lock
-#pragma warning(disable : 4714)        // __forceinline not honored
-#pragma warning(disable : 4820)        // padding added after data member
+#pragma warning(disable : 28167) // Prevent false positive by PREfast checker due to inability to detect unlocking in C++ destructors
+#pragma warning(disable : 4714)  // __forceinline not honored
+#pragma warning(disable : 4820)  // padding added after data member
 
 #ifndef __WIL_RESOURCE
 #define __WIL_RESOURCE
@@ -883,7 +884,7 @@ details::out_param_ptr_t<Tcast, T> out_param_ptr(T& ptr)
 
 /** Use unique_struct to define an RAII type for a trivial struct that references resources that must be cleaned up.
 Unique_struct wraps a trivial struct using a custom clean up function and, optionally, custom initializer function. If no custom
-initialier function is defined in the template then ZeroMemory is used.
+initializer function is defined in the template then ZeroMemory is used.
 Unique_struct is modeled off of std::unique_ptr. However, unique_struct inherits from the defined type instead of managing the
 struct through a private member variable.
 
@@ -2653,7 +2654,7 @@ namespace details
     };
 
     // SetThreadpoolTimer(timer, nullptr, 0, 0) will cancel any pending callbacks,
-    // then CloseThreadpoolTimer will asynchronusly close the timer if a callback is running.
+    // then CloseThreadpoolTimer will asynchronously close the timer if a callback is running.
     template <typename threadpool_t, PendingCallbackCancellationBehavior cancellationBehavior>
     struct DestroyThreadPoolTimer
     {
@@ -4987,7 +4988,7 @@ struct hlocal_secure_deleter
     {
         if (ptr)
         {
-#pragma warning(suppress : 26006 26007)            // LocalSize() ensures proper buffer length
+#pragma warning(suppress : 26006 26007)                // LocalSize() ensures proper buffer length
             ::SecureZeroMemory(ptr, ::LocalSize(ptr)); // this is safe since LocalSize() returns 0 on failure
             ::LocalFree(ptr);
         }
@@ -8322,10 +8323,12 @@ namespace details
     {
     };
 
+#if __cpp_lib_scoped_lock >= 201703L
     template <typename TMutex>
     struct lock_proof_traits<std::scoped_lock<TMutex>> : exclusive_lock_proof
     {
     };
+#endif
 } // namespace details
 /// @endcond
 
