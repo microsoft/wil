@@ -71,13 +71,6 @@ inline ABI::Windows::Foundation::DateTime time_t_to_DateTime(__time64_t timeT)
 /// @cond
 namespace details
 {
-    // hstring_compare tracks lengths as UINT32, so fail fast instead of silently truncating a longer string
-    inline UINT32 get_string_length(size_t length) WI_NOEXCEPT
-    {
-        FAIL_FAST_IF(length > 0xffffffffUL /*UINT32_MAX*/);
-        return static_cast<UINT32>(length);
-    }
-
     // hstring_compare is used to assist in HSTRING comparison of two potentially non-similar string types. E.g.
     // comparing a raw HSTRING with WRL's HString/HStringReference/etc. The consumer can optionally inhibit the
     // deduction of array sizes by providing 'true' for the 'InhibitStringArrays' template argument. This is
@@ -89,57 +82,66 @@ namespace details
     template <bool InhibitStringArrays, bool IgnoreCase>
     struct hstring_compare
     {
-        // get_buffer returns the string buffer and length for the supported string types
-        static const wchar_t* get_buffer(HSTRING hstr, UINT32* length) WI_NOEXCEPT
+        // CompareStringOrdinal takes int lengths, so fail fast rather than truncate a sized string that doesn't fit
+        static int checked_truncate_string_length(size_t length) WI_NOEXCEPT
         {
-            return ::WindowsGetStringRawBuffer(hstr, length);
+            FAIL_FAST_IF(length > static_cast<size_t>(INT_MAX));
+            return static_cast<int>(length);
         }
 
-        static const wchar_t* get_buffer(const Microsoft::WRL::Wrappers::HString& hstr, UINT32* length) WI_NOEXCEPT
+        // get_buffer returns the string buffer and length for the supported string types. Null terminated strings
+        // report -1 so CompareStringOrdinal finds the terminator itself instead of us squeezing wcslen into an int.
+        static const wchar_t* get_buffer(HSTRING hstr, int* length) WI_NOEXCEPT
         {
-            return hstr.GetRawBuffer(length);
+            UINT32 rawLength;
+            const auto buffer = ::WindowsGetStringRawBuffer(hstr, &rawLength);
+            *length = checked_truncate_string_length(rawLength);
+            return buffer;
         }
 
-        static const wchar_t* get_buffer(const Microsoft::WRL::Wrappers::HStringReference& hstr, UINT32* length) WI_NOEXCEPT
+        static const wchar_t* get_buffer(const Microsoft::WRL::Wrappers::HString& hstr, int* length) WI_NOEXCEPT
         {
-            return hstr.GetRawBuffer(length);
+            return get_buffer(hstr.Get(), length);
         }
 
-        static const wchar_t* get_buffer(const unique_hstring& str, UINT32* length) WI_NOEXCEPT
+        static const wchar_t* get_buffer(const Microsoft::WRL::Wrappers::HStringReference& hstr, int* length) WI_NOEXCEPT
         {
-            return ::WindowsGetStringRawBuffer(str.get(), length);
+            return get_buffer(hstr.Get(), length);
+        }
+
+        static const wchar_t* get_buffer(const unique_hstring& str, int* length) WI_NOEXCEPT
+        {
+            return get_buffer(str.get(), length);
         }
 
         template <bool..., bool Enable = InhibitStringArrays>
-        static wistd::enable_if_t<Enable, const wchar_t*> get_buffer(const wchar_t* str, UINT32* length) WI_NOEXCEPT
+        static wistd::enable_if_t<Enable, const wchar_t*> get_buffer(const wchar_t* str, int* length) WI_NOEXCEPT
         {
-            str = (str != nullptr) ? str : L"";
-            *length = get_string_length(wcslen(str));
-            return str;
+            *length = -1;
+            return (str != nullptr) ? str : L"";
         }
 
         template <typename StringT, bool..., bool Enable = !InhibitStringArrays>
         static wistd::enable_if_t<
             wistd::conjunction<wistd::is_pointer<StringT>, wistd::is_same<wistd::decay_t<wistd::remove_pointer_t<StringT>>, wchar_t>, wistd::bool_constant<Enable>>::value,
             const wchar_t*>
-        get_buffer(StringT str, UINT32* length) WI_NOEXCEPT
+        get_buffer(StringT str, int* length) WI_NOEXCEPT
         {
-            str = (str != nullptr) ? str : L"";
-            *length = get_string_length(wcslen(str));
+            *length = -1;
+            return (str != nullptr) ? str : L"";
+        }
+
+        template <size_t Size, bool..., bool Enable = !InhibitStringArrays>
+        static wistd::enable_if_t<Enable, const wchar_t*> get_buffer(const wchar_t (&str)[Size], int* length) WI_NOEXCEPT
+        {
+            *length = checked_truncate_string_length(Size - 1);
             return str;
         }
 
         template <size_t Size, bool..., bool Enable = !InhibitStringArrays>
-        static wistd::enable_if_t<Enable, const wchar_t*> get_buffer(const wchar_t (&str)[Size], UINT32* length) WI_NOEXCEPT
+        static wistd::enable_if_t<Enable, const wchar_t*> get_buffer(wchar_t (&str)[Size], int* length) WI_NOEXCEPT
         {
-            *length = Size - 1;
-            return str;
-        }
-
-        template <size_t Size, bool..., bool Enable = !InhibitStringArrays>
-        static wistd::enable_if_t<Enable, const wchar_t*> get_buffer(wchar_t (&str)[Size], UINT32* length) WI_NOEXCEPT
-        {
-            *length = get_string_length(wcslen(str));
+            *length = -1;
             return str;
         }
 
@@ -152,24 +154,21 @@ namespace details
                 wistd::is_convertible<decltype(wistd::declval<StringT>().data()), const wchar_t*>,
                 wistd::is_same<typename StringT::size_type, decltype(wistd::declval<StringT>().size())>>,
             const wchar_t*>
-        get_buffer(const StringT& str, UINT32* length) WI_NOEXCEPT
+        get_buffer(const StringT& str, int* length) WI_NOEXCEPT
         {
-            *length = get_string_length(str.size());
+            *length = checked_truncate_string_length(str.size());
             const wchar_t* ret = str.data();
             return ret ? ret : L"";
         }
 
         template <typename LhsT, typename RhsT>
         static auto compare(LhsT&& lhs, RhsT&& rhs)
-            -> decltype(get_buffer(lhs, wistd::declval<UINT32*>()), get_buffer(rhs, wistd::declval<UINT32*>()), int())
+            -> decltype(get_buffer(lhs, wistd::declval<int*>()), get_buffer(rhs, wistd::declval<int*>()), int())
         {
-            UINT32 lhsLength;
-            UINT32 rhsLength;
+            int lhsLength;
+            int rhsLength;
             auto lhsBuffer = get_buffer(wistd::forward<LhsT>(lhs), &lhsLength);
             auto rhsBuffer = get_buffer(wistd::forward<RhsT>(rhs), &rhsLength);
-
-            // CompareStringOrdinal takes int lengths and treats -1 as null terminated
-            FAIL_FAST_IF((lhsLength > static_cast<UINT32>(INT_MAX)) || (rhsLength > static_cast<UINT32>(INT_MAX)));
 
             const auto result = ::CompareStringOrdinal(lhsBuffer, lhsLength, rhsBuffer, rhsLength, IgnoreCase ? TRUE : FALSE);
             WI_ASSERT(result != 0);
