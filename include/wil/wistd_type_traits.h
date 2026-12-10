@@ -2126,7 +2126,9 @@ struct __apply_cv<_Tp&, _Up, true, true>
 };
 
 template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
-struct __libcpp_make_signed{};
+struct __libcpp_make_signed
+{
+};
 
 template <class _Tp>
 struct __libcpp_make_signed<_Tp, true>
@@ -2135,7 +2137,9 @@ struct __libcpp_make_signed<_Tp, true>
 };
 
 template <>
-struct __libcpp_make_signed<bool, true>{};
+struct __libcpp_make_signed<bool, true>
+{
+};
 template <>
 struct __libcpp_make_signed<signed short, true>
 {
@@ -2201,7 +2205,9 @@ using make_signed_t = typename make_signed<_Tp>::type;
 #endif
 
 template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
-struct __libcpp_make_unsigned{};
+struct __libcpp_make_unsigned
+{
+};
 
 template <class _Tp>
 struct __libcpp_make_unsigned<_Tp, true>
@@ -2210,7 +2216,9 @@ struct __libcpp_make_unsigned<_Tp, true>
 };
 
 template <>
-struct __libcpp_make_unsigned<bool, true>{};
+struct __libcpp_make_unsigned<bool, true>
+{
+};
 template <>
 struct __libcpp_make_unsigned<signed short, true>
 {
