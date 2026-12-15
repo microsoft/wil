@@ -47,228 +47,234 @@ namespace wistd // ("Windows Implementation" std)
 {
 // allocator_traits
 
-template <class _Tp, class = void>
-struct __has_pointer_type : false_type
+namespace details
 {
-};
-
-template <class _Tp>
-struct __has_pointer_type<_Tp, typename __void_t<typename _Tp::pointer>::type> : true_type
-{
-};
-
-namespace __pointer_type_imp
-{
-
-    template <class _Tp, class _Dp, bool = __has_pointer_type<_Dp>::value>
-    struct __pointer_type
+    template <class _Tp, class = void>
+    struct has_pointer_type : false_type
     {
-        using type = typename _Dp::pointer;
     };
-
-    template <class _Tp, class _Dp>
-    struct __pointer_type<_Tp, _Dp, false>
-    {
-        using type = _Tp*;
-    };
-
-} // namespace __pointer_type_imp
-
-template <class _Tp, class _Dp>
-struct __pointer_type
-{
-    using type = typename __pointer_type_imp::__pointer_type<_Tp, typename remove_reference<_Dp>::type>::type;
-};
-
-template <class _Tp, int _Idx, bool _CanBeEmptyBase = is_empty<_Tp>::value && !__libcpp_is_final<_Tp>::value>
-struct __compressed_pair_elem
-{
-    using _ParamT = _Tp;
-    using reference = _Tp&;
-    using const_reference = const _Tp&;
-
-#ifndef __WI_LIBCPP_CXX03_LANG
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr __compressed_pair_elem() : __value_()
-    {
-    }
-
-    template <class _Up, class = typename enable_if<!is_same<__compressed_pair_elem, typename decay<_Up>::type>::value>::type>
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr explicit __compressed_pair_elem(_Up&& __u) : __value_(wistd::forward<_Up>(__u))
-    {
-    }
-
-    // NOTE: Since we have not added 'tuple' to 'wistd', the 'piecewise' constructor has been removed
-#else
-    __WI_LIBCPP_INLINE_VISIBILITY __compressed_pair_elem() : __value_()
-    {
-    }
-    __WI_LIBCPP_INLINE_VISIBILITY
-    __compressed_pair_elem(_ParamT __p) : __value_(wistd::forward<_ParamT>(__p))
-    {
-    }
-#endif
-
-    __WI_LIBCPP_INLINE_VISIBILITY reference __get() WI_NOEXCEPT
-    {
-        return __value_;
-    }
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY const_reference __get() const WI_NOEXCEPT
-    {
-        return __value_;
-    }
-
-private:
-    _Tp __value_;
-};
-
-template <class _Tp, int _Idx>
-struct __compressed_pair_elem<_Tp, _Idx, true> : private _Tp
-{
-    using _ParamT = _Tp;
-    using reference = _Tp&;
-    using const_reference = const _Tp&;
-    using __value_type = _Tp;
-
-#ifndef __WI_LIBCPP_CXX03_LANG
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr __compressed_pair_elem() = default;
-
-    template <class _Up, class = typename enable_if<!is_same<__compressed_pair_elem, typename decay<_Up>::type>::value>::type>
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr explicit __compressed_pair_elem(_Up&& __u) : __value_type(wistd::forward<_Up>(__u))
-    {
-    }
-
-    // NOTE: Since we have not added 'tuple' to 'wistd', the 'piecewise' constructor has been removed
-#else
-    __WI_LIBCPP_INLINE_VISIBILITY __compressed_pair_elem() : __value_type()
-    {
-    }
-    __WI_LIBCPP_INLINE_VISIBILITY
-    __compressed_pair_elem(_ParamT __p) : __value_type(wistd::forward<_ParamT>(__p))
-    {
-    }
-#endif
-
-    __WI_LIBCPP_INLINE_VISIBILITY reference __get() WI_NOEXCEPT
-    {
-        return *this;
-    }
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY const_reference __get() const WI_NOEXCEPT
-    {
-        return *this;
-    }
-};
-
-// Tag used to construct the second element of the compressed pair.
-struct __second_tag
-{
-};
-
-template <class _T1, class _T2>
-class __declspec(empty_bases) __compressed_pair : private __compressed_pair_elem<_T1, 0>, private __compressed_pair_elem<_T2, 1>
-{
-    using _Base1 = __compressed_pair_elem<_T1, 0>;
-    using _Base2 = __compressed_pair_elem<_T2, 1>;
-
-    // NOTE: This static assert should never fire because __compressed_pair
-    // is *almost never* used in a scenario where it's possible for T1 == T2.
-    // (The exception is wistd::function where it is possible that the function
-    //  object and the allocator have the same type).
-    static_assert(
-        (!is_same<_T1, _T2>::value),
-        "__compressed_pair cannot be instantated when T1 and T2 are the same type; "
-        "The current implementation is NOT ABI-compatible with the previous "
-        "implementation for this configuration");
-
-public:
-#ifndef __WI_LIBCPP_CXX03_LANG
-    template <
-        bool _Dummy = true,
-        class = typename enable_if<__dependent_type<is_default_constructible<_T1>, _Dummy>::value && __dependent_type<is_default_constructible<_T2>, _Dummy>::value>::type>
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr __compressed_pair()
-    {
-    }
-
-    template <class _Tp, typename enable_if<!is_same<typename decay<_Tp>::type, __compressed_pair>::value, bool>::type = true>
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr explicit __compressed_pair(_Tp&& __t) : _Base1(wistd::forward<_Tp>(__t)), _Base2()
-    {
-    }
 
     template <class _Tp>
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr __compressed_pair(__second_tag, _Tp&& __t) :
-        _Base1(), _Base2(wistd::forward<_Tp>(__t))
+    struct has_pointer_type<_Tp, typename void_t_impl<typename _Tp::pointer>::type> : true_type
     {
-    }
+    };
 
-    template <class _U1, class _U2>
-    __WI_LIBCPP_INLINE_VISIBILITY constexpr __compressed_pair(_U1&& __t1, _U2&& __t2) :
-        _Base1(wistd::forward<_U1>(__t1)), _Base2(wistd::forward<_U2>(__t2))
+    namespace pointer_type_imp
     {
-    }
 
-    // NOTE: Since we have not added 'tuple' to 'wistd', the 'piecewise' constructor has been removed
+        template <class _Tp, class _Dp, bool = has_pointer_type<_Dp>::value>
+        struct pointer_type
+        {
+            using type = typename _Dp::pointer;
+        };
+
+        template <class _Tp, class _Dp>
+        struct pointer_type<_Tp, _Dp, false>
+        {
+            using type = _Tp*;
+        };
+
+    } // namespace pointer_type_imp
+
+    template <class _Tp, class _Dp>
+    struct pointer_type
+    {
+        using type = typename pointer_type_imp::pointer_type<_Tp, typename remove_reference<_Dp>::type>::type;
+    };
+} // namespace details
+
+namespace details
+{
+    template <class _Tp, int _Idx, bool _CanBeEmptyBase = is_empty<_Tp>::value && !libcpp_is_final<_Tp>::value>
+    struct compressed_pair_elem
+    {
+        using _ParamT = _Tp;
+        using reference = _Tp&;
+        using const_reference = const _Tp&;
+
+#ifndef __WI_LIBCPP_CXX03_LANG
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr compressed_pair_elem() : __value_()
+        {
+        }
+
+        template <class _Up, class = typename enable_if<!is_same<compressed_pair_elem, typename decay<_Up>::type>::value>::type>
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr explicit compressed_pair_elem(_Up&& __u) : __value_(wistd::forward<_Up>(__u))
+        {
+        }
+
+        // NOTE: Since we have not added 'tuple' to 'wistd', the 'piecewise' constructor has been removed
 #else
-    __WI_LIBCPP_INLINE_VISIBILITY
-    __compressed_pair()
-    {
-    }
-
-    __WI_LIBCPP_INLINE_VISIBILITY explicit __compressed_pair(_T1 __t1) : _Base1(wistd::forward<_T1>(__t1))
-    {
-    }
-
-    __WI_LIBCPP_INLINE_VISIBILITY
-    __compressed_pair(__second_tag, _T2 __t2) : _Base1(), _Base2(wistd::forward<_T2>(__t2))
-    {
-    }
-
-    __WI_LIBCPP_INLINE_VISIBILITY
-    __compressed_pair(_T1 __t1, _T2 __t2) : _Base1(wistd::forward<_T1>(__t1)), _Base2(wistd::forward<_T2>(__t2))
-    {
-    }
+        __WI_LIBCPP_INLINE_VISIBILITY compressed_pair_elem() : __value_()
+        {
+        }
+        __WI_LIBCPP_INLINE_VISIBILITY
+        compressed_pair_elem(_ParamT __p) : __value_(wistd::forward<_ParamT>(__p))
+        {
+        }
 #endif
 
-    __WI_LIBCPP_INLINE_VISIBILITY
-    typename _Base1::reference first() WI_NOEXCEPT
-    {
-        return static_cast<_Base1&>(*this).__get();
-    }
+        __WI_LIBCPP_INLINE_VISIBILITY reference __get() WI_NOEXCEPT
+        {
+            return __value_;
+        }
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY const_reference __get() const WI_NOEXCEPT
+        {
+            return __value_;
+        }
 
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY typename _Base1::const_reference first() const WI_NOEXCEPT
-    {
-        return static_cast<_Base1 const&>(*this).__get();
-    }
+    private:
+        _Tp __value_;
+    };
 
-    __WI_LIBCPP_INLINE_VISIBILITY
-    typename _Base2::reference second() WI_NOEXCEPT
+    template <class _Tp, int _Idx>
+    struct compressed_pair_elem<_Tp, _Idx, true> : private _Tp
     {
-        return static_cast<_Base2&>(*this).__get();
-    }
+        using _ParamT = _Tp;
+        using reference = _Tp&;
+        using const_reference = const _Tp&;
+        using __value_type = _Tp;
 
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY typename _Base2::const_reference second() const WI_NOEXCEPT
-    {
-        return static_cast<_Base2 const&>(*this).__get();
-    }
+#ifndef __WI_LIBCPP_CXX03_LANG
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr compressed_pair_elem() = default;
 
-    __WI_LIBCPP_INLINE_VISIBILITY
-    void swap(__compressed_pair& __x) __WI_NOEXCEPT_(__is_nothrow_swappable<_T1>::value&& __is_nothrow_swappable<_T2>::value)
+        template <class _Up, class = typename enable_if<!is_same<compressed_pair_elem, typename decay<_Up>::type>::value>::type>
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr explicit compressed_pair_elem(_Up&& __u) : __value_type(wistd::forward<_Up>(__u))
+        {
+        }
+
+        // NOTE: Since we have not added 'tuple' to 'wistd', the 'piecewise' constructor has been removed
+#else
+        __WI_LIBCPP_INLINE_VISIBILITY compressed_pair_elem() : __value_type()
+        {
+        }
+        __WI_LIBCPP_INLINE_VISIBILITY
+        compressed_pair_elem(_ParamT __p) : __value_type(wistd::forward<_ParamT>(__p))
+        {
+        }
+#endif
+
+        __WI_LIBCPP_INLINE_VISIBILITY reference __get() WI_NOEXCEPT
+        {
+            return *this;
+        }
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY const_reference __get() const WI_NOEXCEPT
+        {
+            return *this;
+        }
+    };
+
+    // Tag used to construct the second element of the compressed pair.
+    struct second_tag
     {
-        using wistd::swap_wil;
-        swap_wil(first(), __x.first());
-        swap_wil(second(), __x.second());
-    }
-};
+    };
+
+    template <class _T1, class _T2>
+    class __declspec(empty_bases) compressed_pair : private compressed_pair_elem<_T1, 0>, private compressed_pair_elem<_T2, 1>
+    {
+        using _Base1 = compressed_pair_elem<_T1, 0>;
+        using _Base2 = compressed_pair_elem<_T2, 1>;
+
+        // NOTE: This static assert should never fire because compressed_pair
+        // is *almost never* used in a scenario where it's possible for T1 == T2.
+        // (The exception is wistd::function where it is possible that the function
+        //  object and the allocator have the same type).
+        static_assert(
+            (!is_same<_T1, _T2>::value),
+            "compressed_pair cannot be instantated when T1 and T2 are the same type; "
+            "The current implementation is NOT ABI-compatible with the previous "
+            "implementation for this configuration");
+
+    public:
+#ifndef __WI_LIBCPP_CXX03_LANG
+        template <
+            bool _Dummy = true,
+            class = typename enable_if<dependent_type<is_default_constructible<_T1>, _Dummy>::value && dependent_type<is_default_constructible<_T2>, _Dummy>::value>::type>
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr compressed_pair()
+        {
+        }
+
+        template <class _Tp, typename enable_if<!is_same<typename decay<_Tp>::type, compressed_pair>::value, bool>::type = true>
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr explicit compressed_pair(_Tp&& __t) : _Base1(wistd::forward<_Tp>(__t)), _Base2()
+        {
+        }
+
+        template <class _Tp>
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr compressed_pair(second_tag, _Tp&& __t) :
+            _Base1(), _Base2(wistd::forward<_Tp>(__t))
+        {
+        }
+
+        template <class _U1, class _U2>
+        __WI_LIBCPP_INLINE_VISIBILITY constexpr compressed_pair(_U1&& __t1, _U2&& __t2) :
+            _Base1(wistd::forward<_U1>(__t1)), _Base2(wistd::forward<_U2>(__t2))
+        {
+        }
+
+        // NOTE: Since we have not added 'tuple' to 'wistd', the 'piecewise' constructor has been removed
+#else
+        __WI_LIBCPP_INLINE_VISIBILITY
+        compressed_pair()
+        {
+        }
+
+        __WI_LIBCPP_INLINE_VISIBILITY explicit compressed_pair(_T1 __t1) : _Base1(wistd::forward<_T1>(__t1))
+        {
+        }
+
+        __WI_LIBCPP_INLINE_VISIBILITY
+        compressed_pair(second_tag, _T2 __t2) : _Base1(), _Base2(wistd::forward<_T2>(__t2))
+        {
+        }
+
+        __WI_LIBCPP_INLINE_VISIBILITY
+        compressed_pair(_T1 __t1, _T2 __t2) : _Base1(wistd::forward<_T1>(__t1)), _Base2(wistd::forward<_T2>(__t2))
+        {
+        }
+#endif
+
+        __WI_LIBCPP_INLINE_VISIBILITY
+        typename _Base1::reference first() WI_NOEXCEPT
+        {
+            return static_cast<_Base1&>(*this).__get();
+        }
+
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY typename _Base1::const_reference first() const WI_NOEXCEPT
+        {
+            return static_cast<_Base1 const&>(*this).__get();
+        }
+
+        __WI_LIBCPP_INLINE_VISIBILITY
+        typename _Base2::reference second() WI_NOEXCEPT
+        {
+            return static_cast<_Base2&>(*this).__get();
+        }
+
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY typename _Base2::const_reference second() const WI_NOEXCEPT
+        {
+            return static_cast<_Base2 const&>(*this).__get();
+        }
+
+        __WI_LIBCPP_INLINE_VISIBILITY
+        void swap(compressed_pair& __x) __WI_NOEXCEPT_(is_nothrow_swappable_impl<_T1>::value&& is_nothrow_swappable_impl<_T2>::value)
+        {
+            using wistd::swap_wil;
+            swap_wil(first(), __x.first());
+            swap_wil(second(), __x.second());
+        }
+    };
+} // namespace details
 
 // Provide both 'swap_wil' and 'swap' since we now have two ADL scenarios that we need to work
 template <class _T1, class _T2>
-inline __WI_LIBCPP_INLINE_VISIBILITY void swap(__compressed_pair<_T1, _T2>& __x, __compressed_pair<_T1, _T2>& __y)
-    __WI_NOEXCEPT_(__is_nothrow_swappable<_T1>::value&& __is_nothrow_swappable<_T2>::value)
+inline __WI_LIBCPP_INLINE_VISIBILITY void swap(details::compressed_pair<_T1, _T2>& __x, details::compressed_pair<_T1, _T2>& __y)
+    __WI_NOEXCEPT_(details::is_nothrow_swappable_impl<_T1>::value&& details::is_nothrow_swappable_impl<_T2>::value)
 {
     __x.swap(__y);
 }
 
 template <class _T1, class _T2>
-inline __WI_LIBCPP_INLINE_VISIBILITY void swap_wil(__compressed_pair<_T1, _T2>& __x, __compressed_pair<_T1, _T2>& __y)
-    __WI_NOEXCEPT_(__is_nothrow_swappable<_T1>::value&& __is_nothrow_swappable<_T2>::value)
+inline __WI_LIBCPP_INLINE_VISIBILITY void swap_wil(details::compressed_pair<_T1, _T2>& __x, details::compressed_pair<_T1, _T2>& __y)
+    __WI_NOEXCEPT_(details::is_nothrow_swappable_impl<_T1>::value&& details::is_nothrow_swappable_impl<_T2>::value)
 {
     __x.swap(__y);
 }
@@ -333,30 +339,34 @@ public:
 };
 
 #ifndef __WI_LIBCPP_CXX03_LANG
-template <class _Deleter>
-struct __unique_ptr_deleter_sfinae
+namespace details
 {
-    static_assert(!is_reference<_Deleter>::value, "incorrect specialization");
-    using __lval_ref_type = const _Deleter&;
-    using __good_rval_ref_type = _Deleter&&;
-    using __enable_rval_overload = true_type;
-};
+    template <class _Deleter>
+    struct unique_ptr_deleter_sfinae
+    {
+        static_assert(!is_reference<_Deleter>::value, "incorrect specialization");
+        using __lval_ref_type = const _Deleter&;
+        using __good_rval_ref_type = _Deleter&&;
+        using __enable_rval_overload = true_type;
+    };
 
-template <class _Deleter>
-struct __unique_ptr_deleter_sfinae<_Deleter const&>
-{
-    using __lval_ref_type = const _Deleter&;
-    using __bad_rval_ref_type = const _Deleter&&;
-    using __enable_rval_overload = false_type;
-};
+    template <class _Deleter>
+    struct unique_ptr_deleter_sfinae<_Deleter const&>
+    {
+        using __lval_ref_type = const _Deleter&;
+        using __bad_rval_ref_type = const _Deleter&&;
+        using __enable_rval_overload = false_type;
+    };
 
-template <class _Deleter>
-struct __unique_ptr_deleter_sfinae<_Deleter&>
-{
-    using __lval_ref_type = _Deleter&;
-    using __bad_rval_ref_type = _Deleter&&;
-    using __enable_rval_overload = false_type;
-};
+    template <class _Deleter>
+    struct unique_ptr_deleter_sfinae<_Deleter&>
+    {
+        using __lval_ref_type = _Deleter&;
+        using __bad_rval_ref_type = _Deleter&&;
+        using __enable_rval_overload = false_type;
+    };
+} // namespace details
+
 #endif // !defined(__WI_LIBCPP_CXX03_LANG)
 
 template <class _Tp, class _Dp = default_delete<_Tp>>
@@ -365,12 +375,12 @@ class __WI_LIBCPP_TEMPLATE_VIS unique_ptr
 public:
     using element_type = _Tp;
     using deleter_type = _Dp;
-    using pointer = typename __pointer_type<_Tp, deleter_type>::type;
+    using pointer = typename details::pointer_type<_Tp, deleter_type>::type;
 
     static_assert(!is_rvalue_reference<deleter_type>::value, "the specified deleter type cannot be an rvalue reference");
 
 private:
-    __compressed_pair<pointer, deleter_type> __ptr_;
+    details::compressed_pair<pointer, deleter_type> __ptr_;
 
     struct __nat
     {
@@ -378,18 +388,18 @@ private:
     };
 
 #ifndef __WI_LIBCPP_CXX03_LANG
-    using _DeleterSFINAE = __unique_ptr_deleter_sfinae<_Dp>;
+    using _DeleterSFINAE = details::unique_ptr_deleter_sfinae<_Dp>;
 
     template <bool _Dummy>
-    using _LValRefType = typename __dependent_type<_DeleterSFINAE, _Dummy>::__lval_ref_type;
+    using _LValRefType = typename details::dependent_type<_DeleterSFINAE, _Dummy>::__lval_ref_type;
 
     template <bool _Dummy>
-    using _GoodRValRefType = typename __dependent_type<_DeleterSFINAE, _Dummy>::__good_rval_ref_type;
+    using _GoodRValRefType = typename details::dependent_type<_DeleterSFINAE, _Dummy>::__good_rval_ref_type;
 
     template <bool _Dummy>
-    using _BadRValRefType = typename __dependent_type<_DeleterSFINAE, _Dummy>::__bad_rval_ref_type;
+    using _BadRValRefType = typename details::dependent_type<_DeleterSFINAE, _Dummy>::__bad_rval_ref_type;
 
-    template <bool _Dummy, class _Deleter = typename __dependent_type<__identity<deleter_type>, _Dummy>::type>
+    template <bool _Dummy, class _Deleter = typename details::dependent_type<details::identity<deleter_type>, _Dummy>::type>
     using _EnableIfDeleterDefaultConstructible =
         typename enable_if<is_default_constructible<_Deleter>::value && !is_pointer<_Deleter>::value>::type;
 
@@ -493,13 +503,13 @@ public:
     }
 
     __WI_LIBCPP_INLINE_VISIBILITY
-    operator __rv<unique_ptr>()
+    operator details::rv<unique_ptr>()
     {
-        return __rv<unique_ptr>(*this);
+        return details::rv<unique_ptr>(*this);
     }
 
     __WI_LIBCPP_INLINE_VISIBILITY
-    unique_ptr(__rv<unique_ptr> __u) : __ptr_(__u->release(), wistd::forward<deleter_type>(__u->get_deleter()))
+    unique_ptr(details::rv<unique_ptr> __u) : __ptr_(__u->release(), wistd::forward<deleter_type>(__u->get_deleter()))
     {
     }
 
@@ -589,10 +599,10 @@ class __WI_LIBCPP_TEMPLATE_VIS unique_ptr<_Tp[], _Dp>
 public:
     using element_type = _Tp;
     using deleter_type = _Dp;
-    using pointer = typename __pointer_type<_Tp, deleter_type>::type;
+    using pointer = typename details::pointer_type<_Tp, deleter_type>::type;
 
 private:
-    __compressed_pair<pointer, deleter_type> __ptr_;
+    details::compressed_pair<pointer, deleter_type> __ptr_;
 
     template <class _From>
     struct _CheckArrayPointerConversion : is_same<_From, pointer>
@@ -609,18 +619,18 @@ private:
     };
 
 #ifndef __WI_LIBCPP_CXX03_LANG
-    using _DeleterSFINAE = __unique_ptr_deleter_sfinae<_Dp>;
+    using _DeleterSFINAE = details::unique_ptr_deleter_sfinae<_Dp>;
 
     template <bool _Dummy>
-    using _LValRefType = typename __dependent_type<_DeleterSFINAE, _Dummy>::__lval_ref_type;
+    using _LValRefType = typename details::dependent_type<_DeleterSFINAE, _Dummy>::__lval_ref_type;
 
     template <bool _Dummy>
-    using _GoodRValRefType = typename __dependent_type<_DeleterSFINAE, _Dummy>::__good_rval_ref_type;
+    using _GoodRValRefType = typename details::dependent_type<_DeleterSFINAE, _Dummy>::__good_rval_ref_type;
 
     template <bool _Dummy>
-    using _BadRValRefType = typename __dependent_type<_DeleterSFINAE, _Dummy>::__bad_rval_ref_type;
+    using _BadRValRefType = typename details::dependent_type<_DeleterSFINAE, _Dummy>::__bad_rval_ref_type;
 
-    template <bool _Dummy, class _Deleter = typename __dependent_type<__identity<deleter_type>, _Dummy>::type>
+    template <bool _Dummy, class _Deleter = typename details::dependent_type<details::identity<deleter_type>, _Dummy>::type>
     using _EnableIfDeleterDefaultConstructible =
         typename enable_if<is_default_constructible<_Deleter>::value && !is_pointer<_Deleter>::value>::type;
 
@@ -727,7 +737,7 @@ private:
     unique_ptr(
         _Up __u,
         typename conditional<is_reference<deleter_type>::value, deleter_type, typename add_lvalue_reference<const deleter_type>::type>::type,
-        typename enable_if<is_convertible<_Up, pointer>::value, __nat>::type = __nat());
+        typename enable_if<is_convertible<_Up, pointer>::value, details::nat>::type = details::nat());
 
 public:
     __WI_LIBCPP_INLINE_VISIBILITY
@@ -758,18 +768,18 @@ public:
     }
 
     __WI_LIBCPP_INLINE_VISIBILITY
-    operator __rv<unique_ptr>()
+    operator details::rv<unique_ptr>()
     {
-        return __rv<unique_ptr>(*this);
+        return details::rv<unique_ptr>(*this);
     }
 
     __WI_LIBCPP_INLINE_VISIBILITY
-    unique_ptr(__rv<unique_ptr> __u) : __ptr_(__u->release(), wistd::forward<deleter_type>(__u->get_deleter()))
+    unique_ptr(details::rv<unique_ptr> __u) : __ptr_(__u->release(), wistd::forward<deleter_type>(__u->get_deleter()))
     {
     }
 
     __WI_LIBCPP_INLINE_VISIBILITY
-    unique_ptr& operator=(__rv<unique_ptr> __u)
+    unique_ptr& operator=(details::rv<unique_ptr> __u)
     {
         reset(__u->release());
         __ptr_.second() = wistd::forward<deleter_type>(__u->get_deleter());
@@ -851,14 +861,14 @@ public:
 
 // Provide both 'swap_wil' and 'swap' since we now have two ADL scenarios that we need to work
 template <class _Tp, class _Dp>
-inline __WI_LIBCPP_INLINE_VISIBILITY typename enable_if<__is_swappable<_Dp>::value, void>::type swap(
+inline __WI_LIBCPP_INLINE_VISIBILITY typename enable_if<details::is_swappable_impl<_Dp>::value, void>::type swap(
     unique_ptr<_Tp, _Dp>& __x, unique_ptr<_Tp, _Dp>& __y) WI_NOEXCEPT
 {
     __x.swap(__y);
 }
 
 template <class _Tp, class _Dp>
-inline __WI_LIBCPP_INLINE_VISIBILITY typename enable_if<__is_swappable<_Dp>::value, void>::type swap_wil(
+inline __WI_LIBCPP_INLINE_VISIBILITY typename enable_if<details::is_swappable_impl<_Dp>::value, void>::type swap_wil(
     unique_ptr<_Tp, _Dp>& __x, unique_ptr<_Tp, _Dp>& __y) WI_NOEXCEPT
 {
     __x.swap(__y);
@@ -982,7 +992,7 @@ inline __WI_LIBCPP_INLINE_VISIBILITY bool operator>=(nullptr_t, const unique_ptr
 template <class _Tp, class _Dp>
 inline __WI_LIBCPP_INLINE_VISIBILITY unique_ptr<_Tp, _Dp> move(unique_ptr<_Tp, _Dp>& __t)
 {
-    return unique_ptr<_Tp, _Dp>(__rv<unique_ptr<_Tp, _Dp>>(__t));
+    return unique_ptr<_Tp, _Dp>(details::rv<unique_ptr<_Tp, _Dp>>(__t));
 }
 
 #endif

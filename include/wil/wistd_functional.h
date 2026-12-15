@@ -60,77 +60,80 @@ namespace wistd // ("Windows Implementation" std)
 // 2) It's slightly bigger on the stack (64 bytes, rather than 24 for 32bit)
 // 3) There is an explicit static-assert if a lambda becomes too large to hold in the internal buffer (rather than an allocation)
 
-template <class _Ret>
-struct __invoke_void_return_wrapper
+namespace details
 {
+    template <class _Ret>
+    struct invoke_void_return_wrapper
+    {
 #ifndef __WI_LIBCPP_CXX03_LANG
-    template <class... _Args>
-    static _Ret __call(_Args&&... __args)
-    {
-        return __invoke(wistd::forward<_Args>(__args)...);
-    }
+        template <class... _Args>
+        static _Ret __call(_Args&&... __args)
+        {
+            return details::invoke_impl(wistd::forward<_Args>(__args)...);
+        }
 #else
-    template <class _Fn>
-    static _Ret __call(_Fn __f)
-    {
-        return __invoke(__f);
-    }
+        template <class _Fn>
+        static _Ret __call(_Fn __f)
+        {
+            return details::invoke_impl(__f);
+        }
 
-    template <class _Fn, class _A0>
-    static _Ret __call(_Fn __f, _A0& __a0)
-    {
-        return __invoke(__f, __a0);
-    }
+        template <class _Fn, class _A0>
+        static _Ret __call(_Fn __f, _A0& __a0)
+        {
+            return details::invoke_impl(__f, __a0);
+        }
 
-    template <class _Fn, class _A0, class _A1>
-    static _Ret __call(_Fn __f, _A0& __a0, _A1& __a1)
-    {
-        return __invoke(__f, __a0, __a1);
-    }
+        template <class _Fn, class _A0, class _A1>
+        static _Ret __call(_Fn __f, _A0& __a0, _A1& __a1)
+        {
+            return details::invoke_impl(__f, __a0, __a1);
+        }
 
-    template <class _Fn, class _A0, class _A1, class _A2>
-    static _Ret __call(_Fn __f, _A0& __a0, _A1& __a1, _A2& __a2)
-    {
-        return __invoke(__f, __a0, __a1, __a2);
-    }
+        template <class _Fn, class _A0, class _A1, class _A2>
+        static _Ret __call(_Fn __f, _A0& __a0, _A1& __a1, _A2& __a2)
+        {
+            return details::invoke_impl(__f, __a0, __a1, __a2);
+        }
 #endif
-};
+    };
 
-template <>
-struct __invoke_void_return_wrapper<void>
-{
+    template <>
+    struct invoke_void_return_wrapper<void>
+    {
 #ifndef __WI_LIBCPP_CXX03_LANG
-    template <class... _Args>
-    static void __call(_Args&&... __args)
-    {
-        (void)__invoke(wistd::forward<_Args>(__args)...);
-    }
+        template <class... _Args>
+        static void __call(_Args&&... __args)
+        {
+            (void)details::invoke_impl(wistd::forward<_Args>(__args)...);
+        }
 #else
-    template <class _Fn>
-    static void __call(_Fn __f)
-    {
-        __invoke(__f);
-    }
+        template <class _Fn>
+        static void __call(_Fn __f)
+        {
+            details::invoke_impl(__f);
+        }
 
-    template <class _Fn, class _A0>
-    static void __call(_Fn __f, _A0& __a0)
-    {
-        __invoke(__f, __a0);
-    }
+        template <class _Fn, class _A0>
+        static void __call(_Fn __f, _A0& __a0)
+        {
+            details::invoke_impl(__f, __a0);
+        }
 
-    template <class _Fn, class _A0, class _A1>
-    static void __call(_Fn __f, _A0& __a0, _A1& __a1)
-    {
-        __invoke(__f, __a0, __a1);
-    }
+        template <class _Fn, class _A0, class _A1>
+        static void __call(_Fn __f, _A0& __a0, _A1& __a1)
+        {
+            details::invoke_impl(__f, __a0, __a1);
+        }
 
-    template <class _Fn, class _A0, class _A1, class _A2>
-    static void __call(_Fn __f, _A0& __a0, _A1& __a1, _A2& __a2)
-    {
-        __invoke(__f, __a0, __a1, __a2);
-    }
+        template <class _Fn, class _A0, class _A1, class _A2>
+        static void __call(_Fn __f, _A0& __a0, _A1& __a1, _A2& __a2)
+        {
+            details::invoke_impl(__f, __a0, __a1, __a2);
+        }
 #endif
-};
+    };
+} // namespace details
 
 ////////////////////////////////////////////////////////////////////////////////
 //                                FUNCTION
@@ -138,157 +141,166 @@ struct __invoke_void_return_wrapper<void>
 
 // bad_function_call
 
-__WI_LIBCPP_NORETURN inline __WI_LIBCPP_INLINE_VISIBILITY void __throw_bad_function_call()
+namespace details
 {
-    __fastfail(7); // FAST_FAIL_FATAL_APP_EXIT
-}
+    __WI_LIBCPP_NORETURN inline __WI_LIBCPP_INLINE_VISIBILITY void throw_bad_function_call()
+    {
+        __fastfail(7); // FAST_FAIL_FATAL_APP_EXIT
+    }
+} // namespace details
 
 template <class _Fp>
 class __WI_LIBCPP_TEMPLATE_VIS function; // undefined
 
-namespace __function
+namespace details
 {
-
-    template <class _Rp>
-    struct __maybe_derive_from_unary_function
+    namespace function_impl
     {
-    };
 
-    template <class _Rp, class _A1>
-    struct __maybe_derive_from_unary_function<_Rp(_A1)> : public unary_function<_A1, _Rp>
-    {
-    };
+        template <class _Rp>
+        struct maybe_derive_from_unary_function
+        {
+        };
 
-    template <class _Rp>
-    struct __maybe_derive_from_binary_function
-    {
-    };
+        template <class _Rp, class _A1>
+        struct maybe_derive_from_unary_function<_Rp(_A1)> : public unary_function<_A1, _Rp>
+        {
+        };
 
-    template <class _Rp, class _A1, class _A2>
-    struct __maybe_derive_from_binary_function<_Rp(_A1, _A2)> : public binary_function<_A1, _A2, _Rp>
-    {
-    };
+        template <class _Rp>
+        struct maybe_derive_from_binary_function
+        {
+        };
 
-    template <class _Fp>
-    __WI_LIBCPP_INLINE_VISIBILITY bool __not_null(_Fp const&)
-    {
-        return true;
-    }
+        template <class _Rp, class _A1, class _A2>
+        struct maybe_derive_from_binary_function<_Rp(_A1, _A2)> : public binary_function<_A1, _A2, _Rp>
+        {
+        };
 
-    template <class _Fp>
-    __WI_LIBCPP_INLINE_VISIBILITY bool __not_null(_Fp* __ptr)
-    {
-        return __ptr;
-    }
+        template <class _Fp>
+        __WI_LIBCPP_INLINE_VISIBILITY bool not_null(_Fp const&)
+        {
+            return true;
+        }
 
-    template <class _Ret, class _Class>
-    __WI_LIBCPP_INLINE_VISIBILITY bool __not_null(_Ret _Class::* __ptr)
-    {
-        return __ptr;
-    }
+        template <class _Fp>
+        __WI_LIBCPP_INLINE_VISIBILITY bool not_null(_Fp* __ptr)
+        {
+            return __ptr;
+        }
 
-    template <class _Fp>
-    __WI_LIBCPP_INLINE_VISIBILITY bool __not_null(function<_Fp> const& __f)
-    {
-        return !!__f;
-    }
+        template <class _Ret, class _Class>
+        __WI_LIBCPP_INLINE_VISIBILITY bool not_null(_Ret _Class::* __ptr)
+        {
+            return __ptr;
+        }
 
-} // namespace __function
+        template <class _Fp>
+        __WI_LIBCPP_INLINE_VISIBILITY bool not_null(function<_Fp> const& __f)
+        {
+            return !!__f;
+        }
+
+    } // namespace function_impl
+} // namespace details
 
 #ifndef __WI_LIBCPP_CXX03_LANG
 
-namespace __function
+namespace details
 {
-
-    template <class _Fp>
-    class __base;
-
-    template <class _Rp, class... _ArgTypes>
-    class __base<_Rp(_ArgTypes...)>
+    namespace function_impl
     {
-        __base(const __base&);
-        __base& operator=(const __base&);
 
-    public:
-        __WI_LIBCPP_INLINE_VISIBILITY __base()
+        template <class _Fp>
+        class base;
+
+        template <class _Rp, class... _ArgTypes>
+        class base<_Rp(_ArgTypes...)>
         {
-        }
-        __WI_LIBCPP_INLINE_VISIBILITY virtual ~__base()
+            base(const base&);
+            base& operator=(const base&);
+
+        public:
+            __WI_LIBCPP_INLINE_VISIBILITY base()
+            {
+            }
+            __WI_LIBCPP_INLINE_VISIBILITY virtual ~base()
+            {
+            }
+            virtual void __clone(base*) const = 0;
+            virtual void __move(base*) = 0;
+            virtual void destroy() WI_NOEXCEPT = 0;
+            virtual _Rp operator()(_ArgTypes&&...) = 0;
+        };
+
+        template <class _FD, class _FB>
+        class func;
+
+        template <class _Fp, class _Rp, class... _ArgTypes>
+        class func<_Fp, _Rp(_ArgTypes...)> : public base<_Rp(_ArgTypes...)>
         {
-        }
-        virtual void __clone(__base*) const = 0;
-        virtual void __move(__base*) = 0;
-        virtual void destroy() WI_NOEXCEPT = 0;
-        virtual _Rp operator()(_ArgTypes&&...) = 0;
-    };
+            _Fp __f_;
 
-    template <class _FD, class _FB>
-    class __func;
+        public:
+            __WI_LIBCPP_INLINE_VISIBILITY
+            explicit func(_Fp&& __f) : __f_(wistd::move(__f))
+            {
+            }
 
-    template <class _Fp, class _Rp, class... _ArgTypes>
-    class __func<_Fp, _Rp(_ArgTypes...)> : public __base<_Rp(_ArgTypes...)>
-    {
-        _Fp __f_;
+            __WI_LIBCPP_INLINE_VISIBILITY
+            explicit func(const _Fp& __f) : __f_(__f)
+            {
+            }
 
-    public:
-        __WI_LIBCPP_INLINE_VISIBILITY
-        explicit __func(_Fp&& __f) : __f_(wistd::move(__f))
+            virtual void __clone(base<_Rp(_ArgTypes...)>*) const;
+            virtual void __move(base<_Rp(_ArgTypes...)>*);
+            virtual void destroy() WI_NOEXCEPT;
+            virtual _Rp operator()(_ArgTypes&&... __arg);
+        };
+
+        template <class _Fp, class _Rp, class... _ArgTypes>
+        void func<_Fp, _Rp(_ArgTypes...)>::__clone(base<_Rp(_ArgTypes...)>* __p) const
         {
+            ::new (__p) func(__f_);
         }
 
-        __WI_LIBCPP_INLINE_VISIBILITY
-        explicit __func(const _Fp& __f) : __f_(__f)
+        template <class _Fp, class _Rp, class... _ArgTypes>
+        void func<_Fp, _Rp(_ArgTypes...)>::__move(base<_Rp(_ArgTypes...)>* __p)
         {
+            ::new (__p) func(wistd::move(__f_));
         }
 
-        virtual void __clone(__base<_Rp(_ArgTypes...)>*) const;
-        virtual void __move(__base<_Rp(_ArgTypes...)>*);
-        virtual void destroy() WI_NOEXCEPT;
-        virtual _Rp operator()(_ArgTypes&&... __arg);
-    };
+        template <class _Fp, class _Rp, class... _ArgTypes>
+        void func<_Fp, _Rp(_ArgTypes...)>::destroy() WI_NOEXCEPT
+        {
+            __f_.~_Fp();
+        }
 
-    template <class _Fp, class _Rp, class... _ArgTypes>
-    void __func<_Fp, _Rp(_ArgTypes...)>::__clone(__base<_Rp(_ArgTypes...)>* __p) const
-    {
-        ::new (__p) __func(__f_);
-    }
+        template <class _Fp, class _Rp, class... _ArgTypes>
+        _Rp func<_Fp, _Rp(_ArgTypes...)>::operator()(_ArgTypes&&... __arg)
+        {
+            typedef invoke_void_return_wrapper<_Rp> _Invoker;
+            return _Invoker::__call(__f_, wistd::forward<_ArgTypes>(__arg)...);
+        }
 
-    template <class _Fp, class _Rp, class... _ArgTypes>
-    void __func<_Fp, _Rp(_ArgTypes...)>::__move(__base<_Rp(_ArgTypes...)>* __p)
-    {
-        ::new (__p) __func(wistd::move(__f_));
-    }
+        // 'wistd::function' is most similar to 'inplace_function' in that it _only_ permits holding function objects
+        // that can fit within its internal buffer. Therefore, we expand this size to accommodate space for at least 12
+        // pointers (base vtable takes an additional one).
+        constexpr const size_t buffer_size = 13 * sizeof(void*);
 
-    template <class _Fp, class _Rp, class... _ArgTypes>
-    void __func<_Fp, _Rp(_ArgTypes...)>::destroy() WI_NOEXCEPT
-    {
-        __f_.~_Fp();
-    }
-
-    template <class _Fp, class _Rp, class... _ArgTypes>
-    _Rp __func<_Fp, _Rp(_ArgTypes...)>::operator()(_ArgTypes&&... __arg)
-    {
-        typedef __invoke_void_return_wrapper<_Rp> _Invoker;
-        return _Invoker::__call(__f_, wistd::forward<_ArgTypes>(__arg)...);
-    }
-
-    // 'wistd::function' is most similar to 'inplace_function' in that it _only_ permits holding function objects
-    // that can fit within its internal buffer. Therefore, we expand this size to accommodate space for at least 12
-    // pointers (__base vtable takes an additional one).
-    constexpr const size_t __buffer_size = 13 * sizeof(void*);
-
-} // namespace __function
+    } // namespace function_impl
+} // namespace details
 
 // NOTE: The extra 'alignas' here is to work around the x86 compiler bug mentioned in
 // https://github.com/microsoft/STL/issues/1533 to force alignment on the stack
 template <class _Rp, class... _ArgTypes>
-class __WI_LIBCPP_TEMPLATE_VIS __WI_ALIGNAS(typename aligned_storage<__function::__buffer_size>::type) function<_Rp(_ArgTypes...)>
-    : public __function::__maybe_derive_from_unary_function<_Rp(_ArgTypes...)>,
-      public __function::__maybe_derive_from_binary_function<_Rp(_ArgTypes...)>
+class __WI_LIBCPP_TEMPLATE_VIS __WI_ALIGNAS(typename aligned_storage<details::function_impl::buffer_size>::type) function<_Rp(_ArgTypes...)>
+    : public details::function_impl::maybe_derive_from_unary_function<_Rp(_ArgTypes...)>,
+      public details::function_impl::maybe_derive_from_binary_function<_Rp(_ArgTypes...)>
 {
-    using __base = __function::__base<_Rp(_ArgTypes...)>;
+    using __base = details::function_impl::base<_Rp(_ArgTypes...)>;
     __WI_LIBCPP_SUPPRESS_NONINIT_ANALYSIS
-    typename aligned_storage<__function::__buffer_size>::type __buf_;
+    typename aligned_storage<details::function_impl::buffer_size>::type __buf_;
     __base* __f_;
 
     __WI_LIBCPP_NO_CFI static __base* __as_base(void* p)
@@ -299,7 +311,8 @@ class __WI_LIBCPP_TEMPLATE_VIS __WI_ALIGNAS(typename aligned_storage<__function:
     template <class _Fp, bool>
     struct __callable_imp
     {
-        static const bool value = is_same<void, _Rp>::value || is_convertible<typename __invoke_of<_Fp&, _ArgTypes...>::type, _Rp>::value;
+        static const bool value =
+            is_same<void, _Rp>::value || is_convertible<typename details::invoke_of<_Fp&, _ArgTypes...>::type, _Rp>::value;
     };
 
     template <class _Fp>
@@ -312,7 +325,7 @@ class __WI_LIBCPP_TEMPLATE_VIS __WI_ALIGNAS(typename aligned_storage<__function:
     struct __callable
     {
         static const bool value =
-            __callable_imp<_Fp, __lazy_and<integral_constant<bool, !is_same<__uncvref_t<_Fp>, function>::value>, __invokable<_Fp&, _ArgTypes...>>::value>::value;
+            __callable_imp<_Fp, details::lazy_and<integral_constant<bool, !is_same<details::uncvref_t<_Fp>, function>::value>, details::invokable<_Fp&, _ArgTypes...>>::value>::value;
     };
 
     template <class _Fp>
@@ -396,9 +409,9 @@ template <class _Rp, class... _ArgTypes>
 template <class _Fp, class>
 __WI_LIBCPP_SUPPRESS_NONINIT_ANALYSIS function<_Rp(_ArgTypes...)>::function(_Fp __f) : __f_(nullptr)
 {
-    if (__function::__not_null(__f))
+    if (details::function_impl::not_null(__f))
     {
-        typedef __function::__func<_Fp, _Rp(_ArgTypes...)> _FF;
+        typedef details::function_impl::func<_Fp, _Rp(_ArgTypes...)> _FF;
         static_assert(
             sizeof(_FF) <= sizeof(__buf_),
             "The sizeof(wistd::function) has grown too large for the reserved buffer (12 pointers).  Refactor to reduce size of the capture.");
@@ -447,9 +460,9 @@ template <class _Fp, class>
 function<_Rp(_ArgTypes...)>& function<_Rp(_ArgTypes...)>::operator=(_Fp&& __f)
 {
     *this = nullptr;
-    if (__function::__not_null(__f))
+    if (details::function_impl::not_null(__f))
     {
-        typedef __function::__func<typename decay<_Fp>::type, _Rp(_ArgTypes...)> _FF;
+        typedef details::function_impl::func<typename decay<_Fp>::type, _Rp(_ArgTypes...)> _FF;
         static_assert(
             sizeof(_FF) <= sizeof(__buf_),
             "The sizeof(wistd::function) has grown too large for the reserved buffer (12 pointers).  Refactor to reduce size of the capture.");
@@ -506,7 +519,7 @@ template <class _Rp, class... _ArgTypes>
 _Rp function<_Rp(_ArgTypes...)>::operator()(_ArgTypes... __arg) const
 {
     if (__f_ == nullptr)
-        __throw_bad_function_call();
+        details::throw_bad_function_call();
     return (*__f_)(wistd::forward<_ArgTypes>(__arg)...);
 }
 
@@ -549,10 +562,10 @@ inline __WI_LIBCPP_INLINE_VISIBILITY void swap_wil(function<_Rp(_ArgTypes...)>& 
 
 // std::invoke
 template <class _Fn, class... _Args>
-typename __invoke_of<_Fn, _Args...>::type invoke(_Fn&& __f, _Args&&... __args)
-    __WI_NOEXCEPT_((__nothrow_invokable<_Fn, _Args...>::value))
+typename details::invoke_of<_Fn, _Args...>::type invoke(_Fn&& __f, _Args&&... __args)
+    __WI_NOEXCEPT_((details::nothrow_invokable<_Fn, _Args...>::value))
 {
-    return wistd::__invoke(wistd::forward<_Fn>(__f), wistd::forward<_Args>(__args)...);
+    return details::invoke_impl(wistd::forward<_Fn>(__f), wistd::forward<_Args>(__args)...);
 }
 
 #else // __WI_LIBCPP_CXX03_LANG
