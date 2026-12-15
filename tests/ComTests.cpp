@@ -83,6 +83,12 @@ class __declspec(uuid("a817e7a2-43fa-11d0-9e44-00aa00b6770b")) IUnknownFake2 : p
 {
 };
 
+#if defined(__cpp_constinit)
+// Null construction must be constant-initialized so a global com_ptr needs no dynamic initializer.
+static constinit wil::com_ptr_nothrow<IUnknown> g_constinitDefaultPtr;
+static constinit wil::com_ptr_nothrow<IUnknown> g_constinitNullPtr(nullptr);
+#endif
+
 TEST_CASE("ComTests::Test_Constructors", "[com][com_ptr]")
 {
     IUnknownFake::Clear();
@@ -90,6 +96,11 @@ TEST_CASE("ComTests::Test_Constructors", "[com][com_ptr]")
 
     SECTION("Null/default construction")
     {
+#if defined(__cpp_constinit)
+        REQUIRE(g_constinitDefaultPtr.get() == nullptr);
+        REQUIRE(g_constinitNullPtr.get() == nullptr);
+#endif
+
         wil::com_ptr_nothrow<IUnknown> ptr; // default constructor
         REQUIRE(ptr.get() == nullptr);
 

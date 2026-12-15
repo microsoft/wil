@@ -429,16 +429,15 @@ namespace reg
      * @param key The HKEY to query
      * @param[out] isVolatile Receives true if the key is volatile, false otherwise. Only valid on success.
      * @return HRESULT error code indicating success or failure (does not throw C++ exceptions)
-     * @remark There is no Win32 API that reports key volatility; this relies on NtQueryKey + KeyFlagsInformation, which
-     *         are not declared by the public SDK. NtQueryKey is resolved dynamically from ntdll so that callers are not
-     *         required to link against ntdll, and the minimal information class/struct are declared locally.
+     * @remark This queries KeyFlagsInformation using NtQueryKey, resolved dynamically so callers do not need to link
+     *         against ntdll.
      */
     inline HRESULT is_key_volatile_nothrow(HKEY key, _Out_ bool* isVolatile) WI_NOEXCEPT
     {
         *isVolatile = false;
 
-        // KEY_INFORMATION_CLASS::KeyFlagsInformation and KEY_FLAGS_INFORMATION (from wdm.h) are not part of the public
-        // SDK, so the minimal definitions are reproduced here.
+        // Use local definitions so user-mode callers do not need the WDK's wdm.h.
+        // https://learn.microsoft.com/windows-hardware/drivers/ddi/wdm/ne-wdm-_key_information_class
         constexpr int c_KeyFlagsInformation = 5;
         struct KEY_FLAGS_INFORMATION_t
         {
