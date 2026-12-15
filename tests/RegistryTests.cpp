@@ -2349,6 +2349,43 @@ TEST_CASE("BasicRegistryTests::string types", "[registry]")
 #endif
     }
 
+    SECTION("strings set_value with std::wstring lvalue: with opened key")
+    {
+        wil::unique_hkey hkey;
+        REQUIRE_SUCCEEDED(wil::reg::create_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, hkey, wil::reg::key_access::readwrite));
+
+        // verify non-const std::wstring lvalue works with set_value (issue #624)
+        std::wstring stringValue{L"wstring lvalue test"};
+        wil::reg::set_value(hkey.get(), stringValueName, stringValue);
+        auto result = wil::reg::get_value<std::wstring>(hkey.get(), stringValueName);
+        REQUIRE(result == stringValue);
+
+        // verify const std::wstring lvalue also works
+        const std::wstring constStringValue{L"const wstring test"};
+        wil::reg::set_value(hkey.get(), stringValueName, constStringValue);
+        result = wil::reg::get_value<std::wstring>(hkey.get(), stringValueName);
+        REQUIRE(result == constStringValue);
+
+        // verify empty std::wstring
+        std::wstring emptyValue;
+        wil::reg::set_value(hkey.get(), stringValueName, emptyValue);
+        result = wil::reg::get_value<std::wstring>(hkey.get(), stringValueName);
+        REQUIRE(result.empty());
+    }
+
+    SECTION("strings set_value with std::wstring lvalue: with string key")
+    {
+        std::wstring stringValue{L"wstring lvalue subkey test"};
+        wil::reg::set_value(HKEY_CURRENT_USER, testSubkey, stringValueName, stringValue);
+        auto result = wil::reg::get_value<std::wstring>(HKEY_CURRENT_USER, testSubkey, stringValueName);
+        REQUIRE(result == stringValue);
+
+        const std::wstring constStringValue{L"const wstring subkey test"};
+        wil::reg::set_value(HKEY_CURRENT_USER, testSubkey, stringValueName, constStringValue);
+        result = wil::reg::get_value<std::wstring>(HKEY_CURRENT_USER, testSubkey, stringValueName);
+        REQUIRE(result == constStringValue);
+    }
+
 #if defined(__cpp_lib_optional)
     SECTION("strings set_value_string/try_get_value_string: with open key")
     {
@@ -6708,4 +6745,56 @@ TEST_CASE("BasicRegistryTests::open_options", "[registry]")
     {
         REQUIRE_SUCCEEDED(cleanupHr);
     }
+}
+
+TEST_CASE("BasicRegistryTests::raw_regsam_access", "[registry]")
+{
+    const auto deleteHr = HRESULT_FROM_WIN32(::RegDeleteTreeW(HKEY_CURRENT_USER, testSubkey));
+    if (deleteHr != HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND))
+    {
+        REQUIRE_SUCCEEDED(deleteHr);
+    }
+
+    // key_access values map directly to their REGSAM masks, and arbitrary masks can be composed with the flag operators.
+    static_assert(static_cast<DWORD>(wil::reg::key_access::read) == KEY_READ, "read must map to KEY_READ");
+    static_assert(static_cast<DWORD>(wil::reg::key_access::write) == KEY_WRITE, "write must map to KEY_WRITE");
+    static_assert(static_cast<DWORD>(wil::reg::key_access::readwrite) == KEY_ALL_ACCESS, "readwrite must map to KEY_ALL_ACCESS");
+    static_assert(static_cast<DWORD>(wil::reg::key_access::read64) == (KEY_READ | KEY_WOW64_64KEY), "read64 must map to KEY_READ | KEY_WOW64_64KEY");
+    static_assert(
+        static_cast<DWORD>(wil::reg::key_access::read | wil::reg::key_access::write) == (KEY_READ | KEY_WRITE),
+        "key_access values must combine with the bitwise OR operator");
+
+    SECTION("create/open with a raw REGSAM mask")
+    {
+        // create with an explicit mask that has no named key_access value
+        wil::unique_hkey hkey;
+        REQUIRE_SUCCEEDED(
+            wil::reg::create_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, hkey, wil::reg::key_access{KEY_QUERY_VALUE | KEY_SET_VALUE}));
+        REQUIRE_SUCCEEDED(wil::reg::set_value_dword_nothrow(hkey.get(), dwordValueName, test_dword_two));
+
+        // open with KEY_QUERY_VALUE only - reading works, writing is denied
+        wil::unique_hkey readonly;
+        REQUIRE_SUCCEEDED(
+            wil::reg::open_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, readonly, wil::reg::key_access{KEY_QUERY_VALUE}));
+        DWORD result{};
+        REQUIRE_SUCCEEDED(wil::reg::get_value_dword_nothrow(readonly.get(), dwordValueName, &result));
+        REQUIRE(result == test_dword_two);
+        REQUIRE(wil::reg::set_value_dword_nothrow(readonly.get(), dwordValueName, test_dword_three) == E_ACCESSDENIED);
+    }
+
+    SECTION("named key_access values still work")
+    {
+        wil::unique_hkey hkey;
+        REQUIRE_SUCCEEDED(wil::reg::create_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, hkey, wil::reg::key_access::readwrite));
+        REQUIRE(hkey.get() != nullptr);
+    }
+
+#ifdef WIL_ENABLE_EXCEPTIONS
+    SECTION("throwing open with a raw REGSAM mask")
+    {
+        wil::reg::set_value_dword(HKEY_CURRENT_USER, testSubkey, dwordValueName, test_dword_two);
+        const wil::unique_hkey readonly{wil::reg::open_unique_key(HKEY_CURRENT_USER, testSubkey, wil::reg::key_access{KEY_QUERY_VALUE})};
+        REQUIRE(wil::reg::get_value_dword(readonly.get(), dwordValueName) == test_dword_two);
+    }
+#endif
 }
