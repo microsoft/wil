@@ -52,22 +52,25 @@ class __WI_LIBCPP_TEMPLATE_VIS reference_wrapper;
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS hash;
 
-template <class>
-struct __void_t
+namespace details
 {
-    typedef void type;
-};
+    template <class>
+    struct void_t_impl
+    {
+        typedef void type;
+    };
 
-template <class _Tp>
-struct __identity
-{
-    typedef _Tp type;
-};
+    template <class _Tp>
+    struct identity
+    {
+        typedef _Tp type;
+    };
 
-template <class _Tp, bool>
-struct __WI_LIBCPP_TEMPLATE_VIS __dependent_type : public _Tp
-{
-};
+    template <class _Tp, bool>
+    struct __WI_LIBCPP_TEMPLATE_VIS dependent_type : public _Tp
+    {
+    };
+} // namespace details
 
 template <bool _Bp, class _If, class _Then>
 struct __WI_LIBCPP_TEMPLATE_VIS conditional
@@ -85,13 +88,16 @@ template <bool _Bp, class _If, class _Then>
 using conditional_t = typename conditional<_Bp, _If, _Then>::type;
 #endif
 
-template <bool, class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS __lazy_enable_if{};
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS __lazy_enable_if<true, _Tp>
+namespace details
 {
-    typedef typename _Tp::type type;
-};
+    template <bool, class _Tp>
+    struct __WI_LIBCPP_TEMPLATE_VIS lazy_enable_if{};
+    template <class _Tp>
+    struct __WI_LIBCPP_TEMPLATE_VIS lazy_enable_if<true, _Tp>
+    {
+        typedef typename _Tp::type type;
+    };
+} // namespace details
 
 template <bool, class _Tp = void>
 struct __WI_LIBCPP_TEMPLATE_VIS enable_if{};
@@ -130,10 +136,13 @@ template <class _Tp>
 _Tp* addressof(const _Tp&&) WI_NOEXCEPT = delete;
 #endif
 
-struct __two
+namespace details
 {
-    char __lx[2];
-};
+    struct two
+    {
+        char __lx[2];
+    };
+} // namespace details
 
 // helper class:
 
@@ -171,119 +180,122 @@ typedef __WI_LIBCPP_BOOL_CONSTANT(false) false_type;
 
 #if !defined(__WI_LIBCPP_CXX03_LANG)
 
-// __lazy_and
-
-template <bool _Last, class... _Preds>
-struct __lazy_and_impl;
-
-template <class... _Preds>
-struct __lazy_and_impl<false, _Preds...> : false_type
+namespace details
 {
-};
+    // lazy_and
 
-template <>
-struct __lazy_and_impl<true> : true_type
-{
-};
+    template <bool _Last, class... _Preds>
+    struct lazy_and_impl;
 
-template <class _Pred>
-struct __lazy_and_impl<true, _Pred> : integral_constant<bool, _Pred::type::value>
-{
-};
+    template <class... _Preds>
+    struct lazy_and_impl<false, _Preds...> : false_type
+    {
+    };
 
-template <class _Hp, class... _Tp>
-struct __lazy_and_impl<true, _Hp, _Tp...> : __lazy_and_impl<_Hp::type::value, _Tp...>
-{
-};
+    template <>
+    struct lazy_and_impl<true> : true_type
+    {
+    };
 
-template <class _P1, class... _Pr>
-struct __lazy_and : __lazy_and_impl<_P1::type::value, _Pr...>
-{
-};
+    template <class _Pred>
+    struct lazy_and_impl<true, _Pred> : integral_constant<bool, _Pred::type::value>
+    {
+    };
 
-// __lazy_or
+    template <class _Hp, class... _Tp>
+    struct lazy_and_impl<true, _Hp, _Tp...> : lazy_and_impl<_Hp::type::value, _Tp...>
+    {
+    };
 
-template <bool _List, class... _Preds>
-struct __lazy_or_impl;
+    template <class _P1, class... _Pr>
+    struct lazy_and : lazy_and_impl<_P1::type::value, _Pr...>
+    {
+    };
 
-template <class... _Preds>
-struct __lazy_or_impl<true, _Preds...> : true_type
-{
-};
+    // lazy_or
 
-template <>
-struct __lazy_or_impl<false> : false_type
-{
-};
+    template <bool _List, class... _Preds>
+    struct lazy_or_impl;
 
-template <class _Hp, class... _Tp>
-struct __lazy_or_impl<false, _Hp, _Tp...> : __lazy_or_impl<_Hp::type::value, _Tp...>
-{
-};
+    template <class... _Preds>
+    struct lazy_or_impl<true, _Preds...> : true_type
+    {
+    };
 
-template <class _P1, class... _Pr>
-struct __lazy_or : __lazy_or_impl<_P1::type::value, _Pr...>
-{
-};
+    template <>
+    struct lazy_or_impl<false> : false_type
+    {
+    };
 
-// __lazy_not
+    template <class _Hp, class... _Tp>
+    struct lazy_or_impl<false, _Hp, _Tp...> : lazy_or_impl<_Hp::type::value, _Tp...>
+    {
+    };
 
-template <class _Pred>
-struct __lazy_not : integral_constant<bool, !_Pred::type::value>
-{
-};
+    template <class _P1, class... _Pr>
+    struct lazy_or : lazy_or_impl<_P1::type::value, _Pr...>
+    {
+    };
 
-// __and_
-template <class...>
-struct __and_;
-template <>
-struct __and_<> : true_type
-{
-};
+    // lazy_not
 
-template <class _B0>
-struct __and_<_B0> : _B0
-{
-};
+    template <class _Pred>
+    struct lazy_not : integral_constant<bool, !_Pred::type::value>
+    {
+    };
 
-template <class _B0, class _B1>
-struct __and_<_B0, _B1> : conditional<_B0::value, _B1, _B0>::type
-{
-};
+    // and_
+    template <class...>
+    struct and_;
+    template <>
+    struct and_<> : true_type
+    {
+    };
 
-template <class _B0, class _B1, class _B2, class... _Bn>
-struct __and_<_B0, _B1, _B2, _Bn...> : conditional<_B0::value, __and_<_B1, _B2, _Bn...>, _B0>::type
-{
-};
+    template <class _B0>
+    struct and_<_B0> : _B0
+    {
+    };
 
-// __or_
-template <class...>
-struct __or_;
-template <>
-struct __or_<> : false_type
-{
-};
+    template <class _B0, class _B1>
+    struct and_<_B0, _B1> : conditional<_B0::value, _B1, _B0>::type
+    {
+    };
 
-template <class _B0>
-struct __or_<_B0> : _B0
-{
-};
+    template <class _B0, class _B1, class _B2, class... _Bn>
+    struct and_<_B0, _B1, _B2, _Bn...> : conditional<_B0::value, and_<_B1, _B2, _Bn...>, _B0>::type
+    {
+    };
 
-template <class _B0, class _B1>
-struct __or_<_B0, _B1> : conditional<_B0::value, _B0, _B1>::type
-{
-};
+    // or_
+    template <class...>
+    struct or_;
+    template <>
+    struct or_<> : false_type
+    {
+    };
 
-template <class _B0, class _B1, class _B2, class... _Bn>
-struct __or_<_B0, _B1, _B2, _Bn...> : conditional<_B0::value, _B0, __or_<_B1, _B2, _Bn...>>::type
-{
-};
+    template <class _B0>
+    struct or_<_B0> : _B0
+    {
+    };
 
-// __not_
-template <class _Tp>
-struct __not_ : conditional<_Tp::value, false_type, true_type>::type
-{
-};
+    template <class _B0, class _B1>
+    struct or_<_B0, _B1> : conditional<_B0::value, _B0, _B1>::type
+    {
+    };
+
+    template <class _B0, class _B1, class _B2, class... _Bn>
+    struct or_<_B0, _B1, _B2, _Bn...> : conditional<_B0::value, _B0, or_<_B1, _B2, _Bn...>>::type
+    {
+    };
+
+    // not_
+    template <class _Tp>
+    struct not_ : conditional<_Tp::value, false_type, true_type>::type
+    {
+    };
+} // namespace details
 
 #endif // !defined(__WI_LIBCPP_CXX03_LANG)
 
@@ -367,17 +379,20 @@ using remove_cv_t = typename remove_cv<_Tp>::type;
 
 // is_void
 
-template <class _Tp>
-struct __libcpp_is_void : public false_type
+namespace details
 {
-};
-template <>
-struct __libcpp_is_void<void> : public true_type
-{
-};
+    template <class _Tp>
+    struct libcpp_is_void : public false_type
+    {
+    };
+    template <>
+    struct libcpp_is_void<void> : public true_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_void : public __libcpp_is_void<typename remove_cv<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_void : public details::libcpp_is_void<typename remove_cv<_Tp>::type>
 {
 };
 
@@ -386,7 +401,7 @@ template <class _Tp>
 __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_void_v = is_void<_Tp>::value;
 #endif
 
-// __is_nullptr_t
+// is_nullptr_t
 
 namespace details
 {
@@ -399,12 +414,12 @@ namespace details
     struct is_nullptr_t_impl<nullptr_t> : true_type
     {
     };
-} // namespace details
 
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS __is_nullptr_t : details::is_nullptr_t_impl<typename remove_cv<_Tp>::type>
-{
-};
+    template <class _Tp>
+    struct __WI_LIBCPP_TEMPLATE_VIS is_nullptr_t : is_nullptr_t_impl<typename remove_cv<_Tp>::type>
+    {
+    };
+} // namespace details
 
 #if __WI_LIBCPP_STD_VER > 11
 template <class _Tp>
@@ -420,92 +435,95 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_null_pointer_v = is_null_po
 
 // is_integral
 
-template <class _Tp>
-struct __libcpp_is_integral : public false_type
+namespace details
 {
-};
-template <>
-struct __libcpp_is_integral<bool> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<char> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<signed char> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<unsigned char> : public true_type
-{
-};
+    template <class _Tp>
+    struct libcpp_is_integral : public false_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<bool> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<char> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<signed char> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<unsigned char> : public true_type
+    {
+    };
 #ifdef _MSC_VER
-template <>
-struct __libcpp_is_integral<__wchar_t> : public true_type
-{
-};
+    template <>
+    struct libcpp_is_integral<__wchar_t> : public true_type
+    {
+    };
 #else
-template <>
-struct __libcpp_is_integral<wchar_t> : public true_type
-{
-};
+    template <>
+    struct libcpp_is_integral<wchar_t> : public true_type
+    {
+    };
 #endif
 #ifndef __WI_LIBCPP_HAS_NO_UNICODE_CHARS
-template <>
-struct __libcpp_is_integral<char16_t> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<char32_t> : public true_type
-{
-};
+    template <>
+    struct libcpp_is_integral<char16_t> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<char32_t> : public true_type
+    {
+    };
 #endif // __WI_LIBCPP_HAS_NO_UNICODE_CHARS
-template <>
-struct __libcpp_is_integral<short> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<unsigned short> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<int> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<unsigned int> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<long> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<unsigned long> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<long long> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<unsigned long long> : public true_type
-{
-};
+    template <>
+    struct libcpp_is_integral<short> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<unsigned short> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<int> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<unsigned int> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<long> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<unsigned long> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<long long> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<unsigned long long> : public true_type
+    {
+    };
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-template <>
-struct __libcpp_is_integral<__int128_t> : public true_type
-{
-};
-template <>
-struct __libcpp_is_integral<__uint128_t> : public true_type
-{
-};
+    template <>
+    struct libcpp_is_integral<__int128_t> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_integral<__uint128_t> : public true_type
+    {
+    };
 #endif
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_integral : public __libcpp_is_integral<typename remove_cv<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_integral : public details::libcpp_is_integral<typename remove_cv<_Tp>::type>
 {
 };
 
@@ -516,25 +534,28 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_integral_v = is_integral<_T
 
 // is_floating_point
 
-template <class _Tp>
-struct __libcpp_is_floating_point : public false_type
+namespace details
 {
-};
-template <>
-struct __libcpp_is_floating_point<float> : public true_type
-{
-};
-template <>
-struct __libcpp_is_floating_point<double> : public true_type
-{
-};
-template <>
-struct __libcpp_is_floating_point<long double> : public true_type
-{
-};
+    template <class _Tp>
+    struct libcpp_is_floating_point : public false_type
+    {
+    };
+    template <>
+    struct libcpp_is_floating_point<float> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_floating_point<double> : public true_type
+    {
+    };
+    template <>
+    struct libcpp_is_floating_point<long double> : public true_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_floating_point : public __libcpp_is_floating_point<typename remove_cv<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_floating_point : public details::libcpp_is_floating_point<typename remove_cv<_Tp>::type>
 {
 };
 
@@ -565,17 +586,20 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_array_v = is_array<_Tp>::va
 
 // is_pointer
 
-template <class _Tp>
-struct __libcpp_is_pointer : public false_type
+namespace details
 {
-};
-template <class _Tp>
-struct __libcpp_is_pointer<_Tp*> : public true_type
-{
-};
+    template <class _Tp>
+    struct libcpp_is_pointer : public false_type
+    {
+    };
+    template <class _Tp>
+    struct libcpp_is_pointer<_Tp*> : public true_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_pointer : public __libcpp_is_pointer<typename remove_cv<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_pointer : public details::libcpp_is_pointer<typename remove_cv<_Tp>::type>
 {
 };
 
@@ -642,12 +666,16 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_union : public integral_constant<bool, __is_u
 
 #else
 
-template <class _Tp>
-struct __libcpp_union : public false_type
+namespace details
 {
-};
+    template <class _Tp>
+    struct libcpp_union : public false_type
+    {
+    };
+} // namespace details
+
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_union : public __libcpp_union<typename remove_cv<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_union : public details::libcpp_union<typename remove_cv<_Tp>::type>
 {
 };
 
@@ -669,17 +697,20 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_class : public integral_constant<bool, __is_c
 
 #else
 
-namespace __is_class_imp
+namespace details
 {
-    template <class _Tp>
-    char __test(int _Tp::*);
-    template <class _Tp>
-    __two __test(...);
-} // namespace __is_class_imp
+    namespace is_class_imp
+    {
+        template <class _Tp>
+        char test(int _Tp::*);
+        template <class _Tp>
+        two test(...);
+    } // namespace is_class_imp
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_class
-    : public integral_constant<bool, sizeof(__is_class_imp::__test<_Tp>(0)) == 1 && !is_union<_Tp>::value>
+    : public integral_constant<bool, sizeof(details::is_class_imp::test<_Tp>(0)) == 1 && !is_union<_Tp>::value>
 {
 };
 
@@ -708,35 +739,38 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_same_v = is_same<_Tp, _Up>:
 
 // is_function
 
-namespace __libcpp_is_function_imp
+namespace details
 {
-    struct __dummy_type
+    namespace libcpp_is_function_imp
+    {
+        struct dummy_type
+        {
+        };
+        template <class _Tp>
+        char test(_Tp*);
+        template <class _Tp>
+        char test(dummy_type);
+        template <class _Tp>
+        two test(...);
+        template <class _Tp>
+        _Tp& source(int);
+        template <class _Tp>
+        dummy_type source(...);
+    } // namespace libcpp_is_function_imp
+
+    template <class _Tp, bool = is_class<_Tp>::value || is_union<_Tp>::value || is_void<_Tp>::value || is_reference<_Tp>::value || is_nullptr_t<_Tp>::value>
+    struct libcpp_is_function
+        : public integral_constant<bool, sizeof(libcpp_is_function_imp::test<_Tp>(libcpp_is_function_imp::source<_Tp>(0))) == 1>
     {
     };
     template <class _Tp>
-    char __test(_Tp*);
-    template <class _Tp>
-    char __test(__dummy_type);
-    template <class _Tp>
-    __two __test(...);
-    template <class _Tp>
-    _Tp& __source(int);
-    template <class _Tp>
-    __dummy_type __source(...);
-} // namespace __libcpp_is_function_imp
-
-template <class _Tp, bool = is_class<_Tp>::value || is_union<_Tp>::value || is_void<_Tp>::value || is_reference<_Tp>::value || __is_nullptr_t<_Tp>::value>
-struct __libcpp_is_function
-    : public integral_constant<bool, sizeof(__libcpp_is_function_imp::__test<_Tp>(__libcpp_is_function_imp::__source<_Tp>(0))) == 1>
-{
-};
-template <class _Tp>
-struct __libcpp_is_function<_Tp, true> : public false_type
-{
-};
+    struct libcpp_is_function<_Tp, true> : public false_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_function : public __libcpp_is_function<_Tp>
+struct __WI_LIBCPP_TEMPLATE_VIS is_function : public details::libcpp_is_function<_Tp>
 {
 };
 
@@ -747,28 +781,31 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_function_v = is_function<_T
 
 // is_member_function_pointer
 
-// template <class _Tp> struct            __libcpp_is_member_function_pointer             : public false_type {};
-// template <class _Tp, class _Up> struct __libcpp_is_member_function_pointer<_Tp _Up::*> : public is_function<_Tp> {};
-//
-
-template <class _Mp, bool _IsMemberFunctionPtr, bool _IsMemberObjectPtr>
-struct __member_pointer_traits_imp
-{ // forward declaration; specializations later
-};
-
-template <class _Tp>
-struct __libcpp_is_member_function_pointer : public false_type
+namespace details
 {
-};
+    // template <class _Tp> struct            libcpp_is_member_function_pointer             : public false_type {};
+    // template <class _Tp, class _Up> struct libcpp_is_member_function_pointer<_Tp _Up::*> : public is_function<_Tp> {};
+    //
 
-template <class _Ret, class _Class>
-struct __libcpp_is_member_function_pointer<_Ret _Class::*> : public is_function<_Ret>
-{
-};
+    template <class _Mp, bool _IsMemberFunctionPtr, bool _IsMemberObjectPtr>
+    struct member_pointer_traits_imp
+    { // forward declaration; specializations later
+    };
+
+    template <class _Tp>
+    struct libcpp_is_member_function_pointer : public false_type
+    {
+    };
+
+    template <class _Ret, class _Class>
+    struct libcpp_is_member_function_pointer<_Ret _Class::*> : public is_function<_Ret>
+    {
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_member_function_pointer
-    : public __libcpp_is_member_function_pointer<typename remove_cv<_Tp>::type>::type
+    : public details::libcpp_is_member_function_pointer<typename remove_cv<_Tp>::type>::type
 {
 };
 
@@ -779,17 +816,20 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_member_function_pointer_v =
 
 // is_member_pointer
 
-template <class _Tp>
-struct __libcpp_is_member_pointer : public false_type
+namespace details
 {
-};
-template <class _Tp, class _Up>
-struct __libcpp_is_member_pointer<_Tp _Up::*> : public true_type
-{
-};
+    template <class _Tp>
+    struct libcpp_is_member_pointer : public false_type
+    {
+    };
+    template <class _Tp, class _Up>
+    struct libcpp_is_member_pointer<_Tp _Up::*> : public true_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_member_pointer : public __libcpp_is_member_pointer<typename remove_cv<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_member_pointer : public details::libcpp_is_member_pointer<typename remove_cv<_Tp>::type>
 {
 };
 
@@ -855,7 +895,7 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_arithmetic_v = is_arithmeti
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_fundamental
-    : public integral_constant<bool, is_void<_Tp>::value || __is_nullptr_t<_Tp>::value || is_arithmetic<_Tp>::value>
+    : public integral_constant<bool, is_void<_Tp>::value || details::is_nullptr_t<_Tp>::value || is_arithmetic<_Tp>::value>
 {
 };
 
@@ -868,7 +908,9 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_fundamental_v = is_fundamen
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_scalar
-    : public integral_constant<bool, is_arithmetic<_Tp>::value || is_member_pointer<_Tp>::value || is_pointer<_Tp>::value || __is_nullptr_t<_Tp>::value || is_enum<_Tp>::value>
+    : public integral_constant<
+          bool,
+          is_arithmetic<_Tp>::value || is_member_pointer<_Tp>::value || is_pointer<_Tp>::value || details::is_nullptr_t<_Tp>::value || is_enum<_Tp>::value>
 {
 };
 
@@ -907,37 +949,45 @@ template <class _Tp>
 __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_compound_v = is_compound<_Tp>::value;
 #endif
 
-// __is_referenceable  [defns.referenceable]
-
-struct __is_referenceable_impl
+namespace details
 {
-    template <class _Tp>
-    static _Tp& __test(int);
-    template <class _Tp>
-    static __two __test(...);
-};
+    // is_referenceable  [defns.referenceable]
 
-template <class _Tp>
-struct __is_referenceable : integral_constant<bool, !is_same<decltype(__is_referenceable_impl::__test<_Tp>(0)), __two>::value>{};
+    struct is_referenceable_impl
+    {
+        template <class _Tp>
+        static _Tp& __test(int);
+        template <class _Tp>
+        static two __test(...);
+    };
+
+    template <class _Tp>
+    struct is_referenceable : integral_constant<bool, !is_same<decltype(is_referenceable_impl::__test<_Tp>(0)), two>::value>
+    {
+    };
+} // namespace details
 
 // add_const
 
-template <class _Tp, bool = is_reference<_Tp>::value || is_function<_Tp>::value || is_const<_Tp>::value>
-struct __add_const
+namespace details
 {
-    typedef _Tp type;
-};
+    template <class _Tp, bool = is_reference<_Tp>::value || is_function<_Tp>::value || is_const<_Tp>::value>
+    struct add_const_impl
+    {
+        typedef _Tp type;
+    };
 
-template <class _Tp>
-struct __add_const<_Tp, false>
-{
-    typedef const _Tp type;
-};
+    template <class _Tp>
+    struct add_const_impl<_Tp, false>
+    {
+        typedef const _Tp type;
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS add_const
 {
-    typedef typename __add_const<_Tp>::type type;
+    typedef typename details::add_const_impl<_Tp>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -947,22 +997,25 @@ using add_const_t = typename add_const<_Tp>::type;
 
 // add_volatile
 
-template <class _Tp, bool = is_reference<_Tp>::value || is_function<_Tp>::value || is_volatile<_Tp>::value>
-struct __add_volatile
+namespace details
 {
-    typedef _Tp type;
-};
+    template <class _Tp, bool = is_reference<_Tp>::value || is_function<_Tp>::value || is_volatile<_Tp>::value>
+    struct add_volatile_impl
+    {
+        typedef _Tp type;
+    };
 
-template <class _Tp>
-struct __add_volatile<_Tp, false>
-{
-    typedef volatile _Tp type;
-};
+    template <class _Tp>
+    struct add_volatile_impl<_Tp, false>
+    {
+        typedef volatile _Tp type;
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS add_volatile
 {
-    typedef typename __add_volatile<_Tp>::type type;
+    typedef typename details::add_volatile_impl<_Tp>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -1010,21 +1063,24 @@ using remove_reference_t = typename remove_reference<_Tp>::type;
 
 // add_lvalue_reference
 
-template <class _Tp, bool = __is_referenceable<_Tp>::value>
-struct __add_lvalue_reference_impl
+namespace details
 {
-    typedef _Tp type;
-};
-template <class _Tp>
-struct __add_lvalue_reference_impl<_Tp, true>
-{
-    typedef _Tp& type;
-};
+    template <class _Tp, bool = is_referenceable<_Tp>::value>
+    struct add_lvalue_reference_impl
+    {
+        typedef _Tp type;
+    };
+    template <class _Tp>
+    struct add_lvalue_reference_impl<_Tp, true>
+    {
+        typedef _Tp& type;
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS add_lvalue_reference
 {
-    typedef typename __add_lvalue_reference_impl<_Tp>::type type;
+    typedef typename details::add_lvalue_reference_impl<_Tp>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -1034,21 +1090,24 @@ using add_lvalue_reference_t = typename add_lvalue_reference<_Tp>::type;
 
 #ifndef __WI_LIBCPP_HAS_NO_RVALUE_REFERENCES
 
-template <class _Tp, bool = __is_referenceable<_Tp>::value>
-struct __add_rvalue_reference_impl
+namespace details
 {
-    typedef _Tp type;
-};
-template <class _Tp>
-struct __add_rvalue_reference_impl<_Tp, true>
-{
-    typedef _Tp&& type;
-};
+    template <class _Tp, bool = is_referenceable<_Tp>::value>
+    struct add_rvalue_reference_impl
+    {
+        typedef _Tp type;
+    };
+    template <class _Tp>
+    struct add_rvalue_reference_impl<_Tp, true>
+    {
+        typedef _Tp&& type;
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS add_rvalue_reference
 {
-    typedef typename __add_rvalue_reference_impl<_Tp>::type type;
+    typedef typename details::add_rvalue_reference_impl<_Tp>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -1065,13 +1124,16 @@ using add_rvalue_reference_t = typename add_rvalue_reference<_Tp>::type;
 template <typename _Tp>
 typename add_rvalue_reference<_Tp>::type declval() WI_NOEXCEPT;
 #else
-template <class _Tp>
-_Tp&& __declval(int);
-template <class _Tp>
-_Tp __declval(long);
+namespace details
+{
+    template <class _Tp>
+    _Tp&& declval_impl(int);
+    template <class _Tp>
+    _Tp declval_impl(long);
+} // namespace details
 
 template <class _Tp>
-decltype(__declval<_Tp>(0)) declval() WI_NOEXCEPT;
+decltype(details::declval_impl<_Tp>(0)) declval() WI_NOEXCEPT;
 #endif
 
 #else // __WI_LIBCPP_HAS_NO_RVALUE_REFERENCES
@@ -1081,36 +1143,39 @@ typename add_lvalue_reference<_Tp>::type declval();
 
 #endif // __WI_LIBCPP_HAS_NO_RVALUE_REFERENCES
 
-// __uncvref
-
-template <class _Tp>
-struct __uncvref
+namespace details
 {
-    typedef typename remove_cv<typename remove_reference<_Tp>::type>::type type;
-};
+    // uncvref
 
-template <class _Tp>
-struct __unconstref
-{
-    typedef typename remove_const<typename remove_reference<_Tp>::type>::type type;
-};
+    template <class _Tp>
+    struct uncvref
+    {
+        typedef typename remove_cv<typename remove_reference<_Tp>::type>::type type;
+    };
+
+    template <class _Tp>
+    struct unconstref
+    {
+        typedef typename remove_const<typename remove_reference<_Tp>::type>::type type;
+    };
 
 #ifndef __WI_LIBCPP_CXX03_LANG
-template <class _Tp>
-using __uncvref_t = typename __uncvref<_Tp>::type;
+    template <class _Tp>
+    using uncvref_t = typename uncvref<_Tp>::type;
 #endif
 
-// __is_same_uncvref
+    // is_same_uncvref
 
-template <class _Tp, class _Up>
-struct __is_same_uncvref : is_same<typename __uncvref<_Tp>::type, typename __uncvref<_Up>::type>
-{
-};
+    template <class _Tp, class _Up>
+    struct is_same_uncvref : is_same<typename uncvref<_Tp>::type, typename uncvref<_Up>::type>
+    {
+    };
+} // namespace details
 
 #if __WI_LIBCPP_STD_VER > 17
-// remove_cvref - same as __uncvref
+// remove_cvref - same as uncvref
 template <class _Tp>
-struct remove_cvref : public __uncvref<_Tp>
+struct remove_cvref : public details::uncvref<_Tp>
 {
 };
 
@@ -1118,10 +1183,13 @@ template <class _Tp>
 using remove_cvref_t = typename remove_cvref<_Tp>::type;
 #endif
 
-struct __any
+namespace details
 {
-    __any(...);
-};
+    struct any
+    {
+        any(...);
+    };
+} // namespace details
 
 // remove_pointer
 
@@ -1158,21 +1226,24 @@ using remove_pointer_t = typename remove_pointer<_Tp>::type;
 
 // add_pointer
 
-template <class _Tp, bool = __is_referenceable<_Tp>::value || is_same<typename remove_cv<_Tp>::type, void>::value>
-struct __add_pointer_impl
+namespace details
 {
-    typedef typename remove_reference<_Tp>::type* type;
-};
-template <class _Tp>
-struct __add_pointer_impl<_Tp, false>
-{
-    typedef _Tp type;
-};
+    template <class _Tp, bool = is_referenceable<_Tp>::value || is_same<typename remove_cv<_Tp>::type, void>::value>
+    struct add_pointer_impl
+    {
+        typedef typename remove_reference<_Tp>::type* type;
+    };
+    template <class _Tp>
+    struct add_pointer_impl<_Tp, false>
+    {
+        typedef _Tp type;
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS add_pointer
 {
-    typedef typename __add_pointer_impl<_Tp>::type type;
+    typedef typename details::add_pointer_impl<_Tp>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -1193,31 +1264,34 @@ using type_identity_t = typename type_identity<_Tp>::type;
 
 // is_signed
 
-__WI_PUSH_WARNINGS
-__WI_MSVC_DISABLE_WARNING(4296) // error C4296: '<': expression is always false
+namespace details
+{
+    __WI_PUSH_WARNINGS
+    __WI_MSVC_DISABLE_WARNING(4296) // error C4296: '<': expression is always false
 
-template <class _Tp, bool = is_integral<_Tp>::value>
-struct __libcpp_is_signed_impl : public __WI_LIBCPP_BOOL_CONSTANT(_Tp(-1) < _Tp(0)){};
+    template <class _Tp, bool = is_integral<_Tp>::value>
+    struct libcpp_is_signed_impl : public __WI_LIBCPP_BOOL_CONSTANT(_Tp(-1) < _Tp(0)){};
 
-__WI_POP_WARNINGS
+    __WI_POP_WARNINGS
+
+    template <class _Tp>
+    struct libcpp_is_signed_impl<_Tp, false> : public true_type
+    {
+    }; // floating point
+
+    template <class _Tp, bool = is_arithmetic<_Tp>::value>
+    struct libcpp_is_signed : public libcpp_is_signed_impl<_Tp>
+    {
+    };
+
+    template <class _Tp>
+    struct libcpp_is_signed<_Tp, false> : public false_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __libcpp_is_signed_impl<_Tp, false> : public true_type
-{
-}; // floating point
-
-template <class _Tp, bool = is_arithmetic<_Tp>::value>
-struct __libcpp_is_signed : public __libcpp_is_signed_impl<_Tp>
-{
-};
-
-template <class _Tp>
-struct __libcpp_is_signed<_Tp, false> : public false_type
-{
-};
-
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_signed : public __libcpp_is_signed<_Tp>
+struct __WI_LIBCPP_TEMPLATE_VIS is_signed : public details::libcpp_is_signed<_Tp>
 {
 };
 
@@ -1228,26 +1302,29 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_signed_v = is_signed<_Tp>::
 
 // is_unsigned
 
-template <class _Tp, bool = is_integral<_Tp>::value>
-struct __libcpp_is_unsigned_impl : public __WI_LIBCPP_BOOL_CONSTANT(_Tp(0) < _Tp(-1)){};
+namespace details
+{
+    template <class _Tp, bool = is_integral<_Tp>::value>
+    struct libcpp_is_unsigned_impl : public __WI_LIBCPP_BOOL_CONSTANT(_Tp(0) < _Tp(-1)){};
+
+    template <class _Tp>
+    struct libcpp_is_unsigned_impl<_Tp, false> : public false_type
+    {
+    }; // floating point
+
+    template <class _Tp, bool = is_arithmetic<_Tp>::value>
+    struct libcpp_is_unsigned : public libcpp_is_unsigned_impl<_Tp>
+    {
+    };
+
+    template <class _Tp>
+    struct libcpp_is_unsigned<_Tp, false> : public false_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __libcpp_is_unsigned_impl<_Tp, false> : public false_type
-{
-}; // floating point
-
-template <class _Tp, bool = is_arithmetic<_Tp>::value>
-struct __libcpp_is_unsigned : public __libcpp_is_unsigned_impl<_Tp>
-{
-};
-
-template <class _Tp>
-struct __libcpp_is_unsigned<_Tp, false> : public false_type
-{
-};
-
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_unsigned : public __libcpp_is_unsigned<_Tp>
+struct __WI_LIBCPP_TEMPLATE_VIS is_unsigned : public details::libcpp_is_unsigned<_Tp>
 {
 };
 
@@ -1352,21 +1429,24 @@ using remove_all_extents_t = typename remove_all_extents<_Tp>::type;
 
 // decay
 
-template <class _Up, bool>
-struct __libcpp_decay
+namespace details
 {
-    typedef typename remove_cv<_Up>::type type;
-};
+    template <class _Up, bool>
+    struct libcpp_decay
+    {
+        typedef typename remove_cv<_Up>::type type;
+    };
 
-template <class _Up>
-struct __libcpp_decay<_Up, true>
-{
-public:
-    typedef typename conditional<
-        is_array<_Up>::value,
-        typename remove_extent<_Up>::type*,
-        typename conditional<is_function<_Up>::value, typename add_pointer<_Up>::type, typename remove_cv<_Up>::type>::type>::type type;
-};
+    template <class _Up>
+    struct libcpp_decay<_Up, true>
+    {
+    public:
+        typedef typename conditional<
+            is_array<_Up>::value,
+            typename remove_extent<_Up>::type*,
+            typename conditional<is_function<_Up>::value, typename add_pointer<_Up>::type, typename remove_cv<_Up>::type>::type>::type type;
+    };
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS decay
@@ -1375,7 +1455,7 @@ private:
     typedef typename remove_reference<_Tp>::type _Up;
 
 public:
-    typedef typename __libcpp_decay<_Up, __is_referenceable<_Up>::value>::type type;
+    typedef typename details::libcpp_decay<_Up, details::is_referenceable<_Up>::value>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -1397,17 +1477,20 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_abstract_v = is_abstract<_T
 
 // is_final
 
+namespace details
+{
 #if defined(__WI_LIBCPP_HAS_IS_FINAL)
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS __libcpp_is_final : public integral_constant<bool, __is_final(_Tp)>
-{
-};
+    template <class _Tp>
+    struct __WI_LIBCPP_TEMPLATE_VIS libcpp_is_final : public integral_constant<bool, __is_final(_Tp)>
+    {
+    };
 #else
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS __libcpp_is_final : public false_type
-{
-};
+    template <class _Tp>
+    struct __WI_LIBCPP_TEMPLATE_VIS libcpp_is_final : public false_type
+    {
+    };
 #endif
+} // namespace details
 
 #if defined(__WI_LIBCPP_HAS_IS_FINAL) && __WI_LIBCPP_STD_VER > 11
 template <class _Tp>
@@ -1447,34 +1530,37 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_base_of : public integral_constant<bool, __is
 
 #else // __WI_LIBCPP_HAS_IS_BASE_OF
 
-namespace __is_base_of_imp
+namespace details
 {
-    template <class _Tp>
-    struct _Dst
+    namespace is_base_of_imp
     {
-        _Dst(const volatile _Tp&);
-    };
-    template <class _Tp>
-    struct _Src
-    {
-        operator const volatile _Tp&();
-        template <class _Up>
-        operator const _Dst<_Up>&();
-    };
-    template <size_t>
-    struct __one
-    {
-        typedef char type;
-    };
-    template <class _Bp, class _Dp>
-    typename __one<sizeof(_Dst<_Bp>(declval<_Src<_Dp>>()))>::type __test(int);
-    template <class _Bp, class _Dp>
-    __two __test(...);
-} // namespace __is_base_of_imp
+        template <class _Tp>
+        struct _Dst
+        {
+            _Dst(const volatile _Tp&);
+        };
+        template <class _Tp>
+        struct _Src
+        {
+            operator const volatile _Tp&();
+            template <class _Up>
+            operator const _Dst<_Up>&();
+        };
+        template <size_t>
+        struct one
+        {
+            typedef char type;
+        };
+        template <class _Bp, class _Dp>
+        typename one<sizeof(_Dst<_Bp>(declval<_Src<_Dp>>()))>::type test(int);
+        template <class _Bp, class _Dp>
+        two test(...);
+    } // namespace is_base_of_imp
+} // namespace details
 
 template <class _Bp, class _Dp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_base_of
-    : public integral_constant<bool, is_class<_Bp>::value && sizeof(__is_base_of_imp::__test<_Bp, _Dp>(0)) == 2>
+    : public integral_constant<bool, is_class<_Bp>::value && sizeof(details::is_base_of_imp::test<_Bp, _Dp>(0)) == 2>
 {
 };
 
@@ -1497,142 +1583,145 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_convertible
 
 #else // __WI_HAS_FEATURE_IS_CONVERTIBLE_TO
 
-namespace wi_is_convertible_imp
+namespace details
 {
-    template <class _Tp>
-    void __test_convert(_Tp);
-
-    template <class _From, class _To, class = void>
-    struct wi_is_convertible_test : public false_type
+    namespace is_convertible_imp
     {
-    };
+        template <class _Tp>
+        void test_convert(_Tp);
 
-    template <class _From, class _To>
-    struct wi_is_convertible_test<_From, _To, decltype(wi_is_convertible_imp::__test_convert<_To>(declval<_From>()))> : public true_type
-    {
-    };
-
-    template <class _Tp, bool _IsArray = is_array<_Tp>::value, bool _IsFunction = is_function<_Tp>::value, bool _IsVoid = is_void<_Tp>::value>
-    struct __is_array_function_or_void
-    {
-        enum
+        template <class _From, class _To, class = void>
+        struct is_convertible_test : public false_type
         {
-            value = 0
         };
-    };
-    template <class _Tp>
-    struct __is_array_function_or_void<_Tp, true, false, false>
-    {
-        enum
-        {
-            value = 1
-        };
-    };
-    template <class _Tp>
-    struct __is_array_function_or_void<_Tp, false, true, false>
-    {
-        enum
-        {
-            value = 2
-        };
-    };
-    template <class _Tp>
-    struct __is_array_function_or_void<_Tp, false, false, true>
-    {
-        enum
-        {
-            value = 3
-        };
-    };
-} // namespace wi_is_convertible_imp
 
-template <class _Tp, unsigned = wi_is_convertible_imp::__is_array_function_or_void<typename remove_reference<_Tp>::type>::value>
-struct wi_is_convertible_check
-{
-    static const size_t __v = 0;
-};
+        template <class _From, class _To>
+        struct is_convertible_test<_From, _To, decltype(is_convertible_imp::test_convert<_To>(declval<_From>()))> : public true_type
+        {
+        };
 
-template <class _Tp>
-struct wi_is_convertible_check<_Tp, 0>
-{
-    static const size_t __v = sizeof(_Tp);
-};
+        template <class _Tp, bool _IsArray = is_array<_Tp>::value, bool _IsFunction = is_function<_Tp>::value, bool _IsVoid = is_void<_Tp>::value>
+        struct is_array_function_or_void
+        {
+            enum
+            {
+                value = 0
+            };
+        };
+        template <class _Tp>
+        struct is_array_function_or_void<_Tp, true, false, false>
+        {
+            enum
+            {
+                value = 1
+            };
+        };
+        template <class _Tp>
+        struct is_array_function_or_void<_Tp, false, true, false>
+        {
+            enum
+            {
+                value = 2
+            };
+        };
+        template <class _Tp>
+        struct is_array_function_or_void<_Tp, false, false, true>
+        {
+            enum
+            {
+                value = 3
+            };
+        };
+    } // namespace is_convertible_imp
 
-template <
-    class _T1,
-    class _T2,
-    unsigned _T1_is_array_function_or_void = wi_is_convertible_imp::__is_array_function_or_void<_T1>::value,
-    unsigned _T2_is_array_function_or_void = wi_is_convertible_imp::__is_array_function_or_void<_T2>::value>
-struct wi_is_convertible
-    : public integral_constant<
-          bool,
-          wi_is_convertible_imp::wi_is_convertible_test<_T1, _T2>::value
+    template <class _Tp, unsigned = is_convertible_imp::is_array_function_or_void<typename remove_reference<_Tp>::type>::value>
+    struct is_convertible_check
+    {
+        static const size_t __v = 0;
+    };
+
+    template <class _Tp>
+    struct is_convertible_check<_Tp, 0>
+    {
+        static const size_t __v = sizeof(_Tp);
+    };
+
+    template <
+        class _T1,
+        class _T2,
+        unsigned _T1_is_array_function_or_void = is_convertible_imp::is_array_function_or_void<_T1>::value,
+        unsigned _T2_is_array_function_or_void = is_convertible_imp::is_array_function_or_void<_T2>::value>
+    struct is_convertible_impl
+        : public integral_constant<
+              bool,
+              is_convertible_imp::is_convertible_test<_T1, _T2>::value
 #if defined(__WI_LIBCPP_HAS_NO_RVALUE_REFERENCES)
-              && !(!is_function<_T1>::value && !is_reference<_T1>::value && is_reference<_T2>::value &&
-                   (!is_const<typename remove_reference<_T2>::type>::value || is_volatile<typename remove_reference<_T2>::type>::value) &&
-                   (is_same<typename remove_cv<_T1>::type, typename remove_cv<typename remove_reference<_T2>::type>::type>::value ||
-                    is_base_of<typename remove_reference<_T2>::type, _T1>::value))
+                  && !(!is_function<_T1>::value && !is_reference<_T1>::value && is_reference<_T2>::value &&
+                       (!is_const<typename remove_reference<_T2>::type>::value || is_volatile<typename remove_reference<_T2>::type>::value) &&
+                       (is_same<typename remove_cv<_T1>::type, typename remove_cv<typename remove_reference<_T2>::type>::type>::value ||
+                        is_base_of<typename remove_reference<_T2>::type, _T1>::value))
 #endif
-          >
-{
-};
+              >
+    {
+    };
+
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 0, 1> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 1, 1> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 2, 1> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 3, 1> : public false_type
+    {
+    };
+
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 0, 2> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 1, 2> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 2, 2> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 3, 2> : public false_type
+    {
+    };
+
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 0, 3> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 1, 3> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 2, 3> : public false_type
+    {
+    };
+    template <class _T1, class _T2>
+    struct is_convertible_impl<_T1, _T2, 3, 3> : public true_type
+    {
+    };
+} // namespace details
 
 template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 0, 1> : public false_type
+struct __WI_LIBCPP_TEMPLATE_VIS is_convertible : public details::is_convertible_impl<_T1, _T2>
 {
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 1, 1> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 2, 1> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 3, 1> : public false_type
-{
-};
-
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 0, 2> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 1, 2> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 2, 2> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 3, 2> : public false_type
-{
-};
-
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 0, 3> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 1, 3> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 2, 3> : public false_type
-{
-};
-template <class _T1, class _T2>
-struct wi_is_convertible<_T1, _T2, 3, 3> : public true_type
-{
-};
-
-template <class _T1, class _T2>
-struct __WI_LIBCPP_TEMPLATE_VIS is_convertible : public wi_is_convertible<_T1, _T2>
-{
-    static const size_t __complete_check1 = wi_is_convertible_check<_T1>::__v;
-    static const size_t __complete_check2 = wi_is_convertible_check<_T2>::__v;
+    static const size_t __complete_check1 = details::is_convertible_check<_T1>::__v;
+    static const size_t __complete_check2 = details::is_convertible_check<_T2>::__v;
 };
 
 #endif // __WI_HAS_FEATURE_IS_CONVERTIBLE_TO
@@ -1653,29 +1742,32 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_empty : public integral_constant<bool, __is_e
 
 #else // __WI_HAS_FEATURE_IS_EMPTY
 
+namespace details
+{
+    template <class _Tp>
+    struct is_empty1 : public _Tp
+    {
+        double __lx;
+    };
+
+    struct is_empty2
+    {
+        double __lx;
+    };
+
+    template <class _Tp, bool = is_class<_Tp>::value>
+    struct libcpp_empty : public integral_constant<bool, sizeof(is_empty1<_Tp>) == sizeof(is_empty2)>
+    {
+    };
+
+    template <class _Tp>
+    struct libcpp_empty<_Tp, false> : public false_type
+    {
+    };
+} // namespace details
+
 template <class _Tp>
-struct __is_empty1 : public _Tp
-{
-    double __lx;
-};
-
-struct __is_empty2
-{
-    double __lx;
-};
-
-template <class _Tp, bool = is_class<_Tp>::value>
-struct __libcpp_empty : public integral_constant<bool, sizeof(__is_empty1<_Tp>) == sizeof(__is_empty2)>
-{
-};
-
-template <class _Tp>
-struct __libcpp_empty<_Tp, false> : public false_type
-{
-};
-
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_empty : public __libcpp_empty<_Tp>
+struct __WI_LIBCPP_TEMPLATE_VIS is_empty : public details::libcpp_empty<_Tp>
 {
 };
 
@@ -1697,13 +1789,16 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_polymorphic : public integral_constant<bool, 
 
 #else
 
-template <typename _Tp>
-char& __is_polymorphic_impl(typename enable_if<sizeof((_Tp*)dynamic_cast<const volatile void*>(declval<_Tp*>())) != 0, int>::type);
-template <typename _Tp>
-__two& __is_polymorphic_impl(...);
+namespace details
+{
+    template <typename _Tp>
+    char& is_polymorphic_impl(typename enable_if<sizeof((_Tp*)dynamic_cast<const volatile void*>(declval<_Tp*>())) != 0, int>::type);
+    template <typename _Tp>
+    two& is_polymorphic_impl(...);
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_polymorphic : public integral_constant<bool, sizeof(__is_polymorphic_impl<_Tp>(0)) == 1>
+struct __WI_LIBCPP_TEMPLATE_VIS is_polymorphic : public integral_constant<bool, sizeof(details::is_polymorphic_impl<_Tp>(0)) == 1>
 {
 };
 
@@ -1768,112 +1863,112 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR size_t alignment_of_v = alignment_o
 
 // aligned_storage
 
-template <class _Hp, class _Tp>
-struct __type_list
+namespace details
 {
-    typedef _Hp _Head;
-    typedef _Tp _Tail;
-};
-
-struct __nat
-{
-#ifndef __WI_LIBCPP_CXX03_LANG
-    __nat() = delete;
-    __nat(const __nat&) = delete;
-    __nat& operator=(const __nat&) = delete;
-    ~__nat() = delete;
-#endif
-};
-
-template <class _Tp>
-struct __align_type
-{
-    static const size_t value = alignment_of<_Tp>::value;
-    typedef _Tp type;
-};
-
-struct __struct_double
-{
-    long double __lx;
-};
-struct __struct_double4
-{
-    double __lx[4];
-};
-
-typedef __type_list<
-    __align_type<unsigned char>,
-    __type_list<
-        __align_type<unsigned short>,
-        __type_list<
-            __align_type<unsigned int>,
-            __type_list<
-                __align_type<unsigned long>,
-                __type_list<
-                    __align_type<unsigned long long>,
-                    __type_list<__align_type<double>, __type_list<__align_type<long double>, __type_list<__align_type<__struct_double>, __type_list<__align_type<__struct_double4>, __type_list<__align_type<int*>, __nat>>>>>>>>>>
-    __all_types;
-
-template <class _TL, size_t _Align>
-struct __find_pod;
-
-template <class _Hp, size_t _Align>
-struct __find_pod<__type_list<_Hp, __nat>, _Align>
-{
-    typedef typename conditional<_Align == _Hp::value, typename _Hp::type, void>::type type;
-};
-
-template <class _Hp, class _Tp, size_t _Align>
-struct __find_pod<__type_list<_Hp, _Tp>, _Align>
-{
-    typedef typename conditional<_Align == _Hp::value, typename _Hp::type, typename __find_pod<_Tp, _Align>::type>::type type;
-};
-
-template <size_t _Align>
-struct __has_pod_with_align : public integral_constant<bool, !is_same<typename __find_pod<__all_types, _Align>::type, void>::value>
-{
-};
-
-template <class _TL, size_t _Len>
-struct __find_max_align;
-
-template <class _Hp, size_t _Len>
-struct __find_max_align<__type_list<_Hp, __nat>, _Len> : public integral_constant<size_t, _Hp::value>
-{
-};
-
-template <size_t _Len, size_t _A1, size_t _A2>
-struct __select_align
-{
-private:
-    static const size_t __min = _A2 < _A1 ? _A2 : _A1;
-    static const size_t __max = _A1 < _A2 ? _A2 : _A1;
-
-public:
-    static const size_t value = _Len < __max ? __min : __max;
-};
-
-template <class _Hp, class _Tp, size_t _Len>
-struct __find_max_align<__type_list<_Hp, _Tp>, _Len>
-    : public integral_constant<size_t, __select_align<_Len, _Hp::value, __find_max_align<_Tp, _Len>::value>::value>
-{
-};
-
-template <size_t _Len, size_t _Align, bool = __has_pod_with_align<_Align>::value>
-struct __aligned_storage
-{
-    typedef typename __find_pod<__all_types, _Align>::type _Aligner;
-    static_assert(!is_void<_Aligner>::value, "");
-    union type
+    template <class _Hp, class _Tp>
+    struct type_list
     {
-        _Aligner __align;
-        unsigned char __data[(_Len + _Align - 1) / _Align * _Align];
+        typedef _Hp _Head;
+        typedef _Tp _Tail;
     };
-};
+
+    struct nat
+    {
+#ifndef __WI_LIBCPP_CXX03_LANG
+        nat() = delete;
+        nat(const nat&) = delete;
+        nat& operator=(const nat&) = delete;
+        ~nat() = delete;
+#endif
+    };
+
+    template <class _Tp>
+    struct align_type
+    {
+        static const size_t value = alignment_of<_Tp>::value;
+        typedef _Tp type;
+    };
+
+    struct struct_double
+    {
+        long double __lx;
+    };
+    struct struct_double4
+    {
+        double __lx[4];
+    };
+
+    typedef type_list<
+        align_type<unsigned char>,
+        type_list<
+            align_type<unsigned short>,
+            type_list<
+                align_type<unsigned int>,
+                type_list<
+                    align_type<unsigned long>,
+                    type_list<align_type<unsigned long long>, type_list<align_type<double>, type_list<align_type<long double>, type_list<align_type<struct_double>, type_list<align_type<struct_double4>, type_list<align_type<int*>, nat>>>>>>>>>>
+        all_types;
+
+    template <class _TL, size_t _Align>
+    struct find_pod;
+
+    template <class _Hp, size_t _Align>
+    struct find_pod<type_list<_Hp, nat>, _Align>
+    {
+        typedef typename conditional<_Align == _Hp::value, typename _Hp::type, void>::type type;
+    };
+
+    template <class _Hp, class _Tp, size_t _Align>
+    struct find_pod<type_list<_Hp, _Tp>, _Align>
+    {
+        typedef typename conditional<_Align == _Hp::value, typename _Hp::type, typename find_pod<_Tp, _Align>::type>::type type;
+    };
+
+    template <size_t _Align>
+    struct has_pod_with_align : public integral_constant<bool, !is_same<typename find_pod<all_types, _Align>::type, void>::value>
+    {
+    };
+
+    template <class _TL, size_t _Len>
+    struct find_max_align;
+
+    template <class _Hp, size_t _Len>
+    struct find_max_align<type_list<_Hp, nat>, _Len> : public integral_constant<size_t, _Hp::value>
+    {
+    };
+
+    template <size_t _Len, size_t _A1, size_t _A2>
+    struct select_align
+    {
+    private:
+        static const size_t __min = _A2 < _A1 ? _A2 : _A1;
+        static const size_t __max = _A1 < _A2 ? _A2 : _A1;
+
+    public:
+        static const size_t value = _Len < __max ? __min : __max;
+    };
+
+    template <class _Hp, class _Tp, size_t _Len>
+    struct find_max_align<type_list<_Hp, _Tp>, _Len>
+        : public integral_constant<size_t, select_align<_Len, _Hp::value, find_max_align<_Tp, _Len>::value>::value>
+    {
+    };
+
+    template <size_t _Len, size_t _Align, bool = has_pod_with_align<_Align>::value>
+    struct aligned_storage_impl
+    {
+        typedef typename find_pod<all_types, _Align>::type _Aligner;
+        static_assert(!is_void<_Aligner>::value, "");
+        union type
+        {
+            _Aligner __align;
+            unsigned char __data[(_Len + _Align - 1) / _Align * _Align];
+        };
+    };
 
 #define __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(n) \
     template <size_t _Len> \
-    struct __aligned_storage<_Len, n, false> \
+    struct aligned_storage_impl<_Len, n, false> \
     { \
         struct __WI_ALIGNAS(n) type \
         { \
@@ -1881,34 +1976,35 @@ struct __aligned_storage
         }; \
     }
 
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x1);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x2);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x4);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x8);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x10);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x20);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x40);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x80);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x100);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x200);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x400);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x800);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x1000);
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x2000);
-// PE/COFF does not support alignment beyond 8192 (=0x2000)
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x1);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x2);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x4);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x8);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x10);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x20);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x40);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x80);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x100);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x200);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x400);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x800);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x1000);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x2000);
+    // PE/COFF does not support alignment beyond 8192 (=0x2000)
 #if !defined(__WI_LIBCPP_OBJECT_FORMAT_COFF)
-__WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x4000);
+    __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION(0x4000);
 #endif // !defined(__WI_LIBCPP_OBJECT_FORMAT_COFF)
 
 #undef __WI_CREATE_ALIGNED_STORAGE_SPECIALIZATION
+} // namespace details
 
-template <size_t _Len, size_t _Align = __find_max_align<__all_types, _Len>::value>
-struct __WI_LIBCPP_TEMPLATE_VIS aligned_storage : public __aligned_storage<_Len, _Align>
+template <size_t _Len, size_t _Align = details::find_max_align<details::all_types, _Len>::value>
+struct __WI_LIBCPP_TEMPLATE_VIS aligned_storage : public details::aligned_storage_impl<_Len, _Align>
 {
 };
 
 #if __WI_LIBCPP_STD_VER > 11
-template <size_t _Len, size_t _Align = __find_max_align<__all_types, _Len>::value>
+template <size_t _Len, size_t _Align = details::find_max_align<details::all_types, _Len>::value>
 using aligned_storage_t = typename aligned_storage<_Len, _Align>::type;
 #endif
 
@@ -1916,26 +2012,29 @@ using aligned_storage_t = typename aligned_storage<_Len, _Align>::type;
 
 // aligned_union
 
-template <size_t _I0, size_t... _In>
-struct __static_max;
-
-template <size_t _I0>
-struct __static_max<_I0>
+namespace details
 {
-    static const size_t value = _I0;
-};
+    template <size_t _I0, size_t... _In>
+    struct static_max;
 
-template <size_t _I0, size_t _I1, size_t... _In>
-struct __static_max<_I0, _I1, _In...>
-{
-    static const size_t value = _I0 >= _I1 ? __static_max<_I0, _In...>::value : __static_max<_I1, _In...>::value;
-};
+    template <size_t _I0>
+    struct static_max<_I0>
+    {
+        static const size_t value = _I0;
+    };
+
+    template <size_t _I0, size_t _I1, size_t... _In>
+    struct static_max<_I0, _I1, _In...>
+    {
+        static const size_t value = _I0 >= _I1 ? static_max<_I0, _In...>::value : static_max<_I1, _In...>::value;
+    };
+} // namespace details
 
 template <size_t _Len, class _Type0, class... _Types>
 struct aligned_union
 {
-    static const size_t alignment_value = __static_max<__alignof__(_Type0), __alignof__(_Types)...>::value;
-    static const size_t __len = __static_max<_Len, sizeof(_Type0), sizeof(_Types)...>::value;
+    static const size_t alignment_value = details::static_max<__alignof__(_Type0), __alignof__(_Types)...>::value;
+    static const size_t __len = details::static_max<_Len, sizeof(_Type0), sizeof(_Types)...>::value;
     typedef typename aligned_storage<__len, alignment_value>::type type;
 };
 
@@ -1946,257 +2045,260 @@ using aligned_union_t = typename aligned_union<_Len, _Types...>::type;
 
 #endif // __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Tp>
-struct __numeric_type
+namespace details
 {
-    static void __test(...);
-    static float __test(float);
-    static double __test(char);
-    static double __test(int);
-    static double __test(unsigned);
-    static double __test(long);
-    static double __test(unsigned long);
-    static double __test(long long);
-    static double __test(unsigned long long);
-    static double __test(double);
-    static long double __test(long double);
+    template <class _Tp>
+    struct numeric_type
+    {
+        static void __test(...);
+        static float __test(float);
+        static double __test(char);
+        static double __test(int);
+        static double __test(unsigned);
+        static double __test(long);
+        static double __test(unsigned long);
+        static double __test(long long);
+        static double __test(unsigned long long);
+        static double __test(double);
+        static long double __test(long double);
 
-    typedef decltype(__test(declval<_Tp>())) type;
-    static const bool value = !is_same<type, void>::value;
-};
+        typedef decltype(__test(declval<_Tp>())) type;
+        static const bool value = !is_same<type, void>::value;
+    };
 
-template <>
-struct __numeric_type<void>
-{
-    static const bool value = true;
-};
+    template <>
+    struct numeric_type<void>
+    {
+        static const bool value = true;
+    };
 
-// __promote
+    // promote
 
-template <class _A1, class _A2 = void, class _A3 = void, bool = __numeric_type<_A1>::value && __numeric_type<_A2>::value && __numeric_type<_A3>::value>
-class __promote_imp
-{
-public:
-    static const bool value = false;
-};
+    template <class _A1, class _A2 = void, class _A3 = void, bool = numeric_type<_A1>::value && numeric_type<_A2>::value && numeric_type<_A3>::value>
+    class promote_imp
+    {
+    public:
+        static const bool value = false;
+    };
 
-template <class _A1, class _A2, class _A3>
-class __promote_imp<_A1, _A2, _A3, true>
-{
-private:
-    typedef typename __promote_imp<_A1>::type __type1;
-    typedef typename __promote_imp<_A2>::type __type2;
-    typedef typename __promote_imp<_A3>::type __type3;
+    template <class _A1, class _A2, class _A3>
+    class promote_imp<_A1, _A2, _A3, true>
+    {
+    private:
+        typedef typename promote_imp<_A1>::type __type1;
+        typedef typename promote_imp<_A2>::type __type2;
+        typedef typename promote_imp<_A3>::type __type3;
 
-public:
-    typedef decltype(__type1() + __type2() + __type3()) type;
-    static const bool value = true;
-};
+    public:
+        typedef decltype(__type1() + __type2() + __type3()) type;
+        static const bool value = true;
+    };
 
-template <class _A1, class _A2>
-class __promote_imp<_A1, _A2, void, true>
-{
-private:
-    typedef typename __promote_imp<_A1>::type __type1;
-    typedef typename __promote_imp<_A2>::type __type2;
+    template <class _A1, class _A2>
+    class promote_imp<_A1, _A2, void, true>
+    {
+    private:
+        typedef typename promote_imp<_A1>::type __type1;
+        typedef typename promote_imp<_A2>::type __type2;
 
-public:
-    typedef decltype(__type1() + __type2()) type;
-    static const bool value = true;
-};
+    public:
+        typedef decltype(__type1() + __type2()) type;
+        static const bool value = true;
+    };
 
-template <class _A1>
-class __promote_imp<_A1, void, void, true>
-{
-public:
-    typedef typename __numeric_type<_A1>::type type;
-    static const bool value = true;
-};
+    template <class _A1>
+    class promote_imp<_A1, void, void, true>
+    {
+    public:
+        typedef typename numeric_type<_A1>::type type;
+        static const bool value = true;
+    };
 
-template <class _A1, class _A2 = void, class _A3 = void>
-class __promote : public __promote_imp<_A1, _A2, _A3>
-{
-};
+    template <class _A1, class _A2 = void, class _A3 = void>
+    class promote : public promote_imp<_A1, _A2, _A3>
+    {
+    };
 
-// make_signed / make_unsigned
+    // make_signed / make_unsigned
 
-typedef __type_list<
-    signed char,
-    __type_list<
-        signed short,
-        __type_list<
-            signed int,
-            __type_list<
-                signed long,
-                __type_list<
-                    signed long long,
+    typedef type_list<
+        signed char,
+        type_list<
+            signed short,
+            type_list<
+                signed int,
+                type_list<
+                    signed long,
+                    type_list<
+                        signed long long,
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-                    __type_list<
-                        __int128_t,
+                        type_list<
+                            __int128_t,
 #endif
-                        __nat
+                            nat
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-                        >
+                            >
 #endif
-                    >>>>>
-    __signed_types;
+                        >>>>>
+        signed_types;
 
-typedef __type_list<
-    unsigned char,
-    __type_list<
-        unsigned short,
-        __type_list<
-            unsigned int,
-            __type_list<
-                unsigned long,
-                __type_list<
-                    unsigned long long,
+    typedef type_list<
+        unsigned char,
+        type_list<
+            unsigned short,
+            type_list<
+                unsigned int,
+                type_list<
+                    unsigned long,
+                    type_list<
+                        unsigned long long,
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-                    __type_list<
-                        __uint128_t,
+                        type_list<
+                            __uint128_t,
 #endif
-                        __nat
+                            nat
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-                        >
+                            >
 #endif
-                    >>>>>
-    __unsigned_types;
+                        >>>>>
+        unsigned_types;
 
-template <class _TypeList, size_t _Size, bool = _Size <= sizeof(typename _TypeList::_Head)>
-struct __find_first;
+    template <class _TypeList, size_t _Size, bool = _Size <= sizeof(typename _TypeList::_Head)>
+    struct find_first;
 
-template <class _Hp, class _Tp, size_t _Size>
-struct __find_first<__type_list<_Hp, _Tp>, _Size, true>
-{
-    typedef _Hp type;
-};
+    template <class _Hp, class _Tp, size_t _Size>
+    struct find_first<type_list<_Hp, _Tp>, _Size, true>
+    {
+        typedef _Hp type;
+    };
 
-template <class _Hp, class _Tp, size_t _Size>
-struct __find_first<__type_list<_Hp, _Tp>, _Size, false>
-{
-    typedef typename __find_first<_Tp, _Size>::type type;
-};
+    template <class _Hp, class _Tp, size_t _Size>
+    struct find_first<type_list<_Hp, _Tp>, _Size, false>
+    {
+        typedef typename find_first<_Tp, _Size>::type type;
+    };
 
-template <class _Tp, class _Up, bool = is_const<typename remove_reference<_Tp>::type>::value, bool = is_volatile<typename remove_reference<_Tp>::type>::value>
-struct __apply_cv
-{
-    typedef _Up type;
-};
+    template <class _Tp, class _Up, bool = is_const<typename remove_reference<_Tp>::type>::value, bool = is_volatile<typename remove_reference<_Tp>::type>::value>
+    struct apply_cv
+    {
+        typedef _Up type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp, _Up, true, false>
-{
-    typedef const _Up type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp, _Up, true, false>
+    {
+        typedef const _Up type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp, _Up, false, true>
-{
-    typedef volatile _Up type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp, _Up, false, true>
+    {
+        typedef volatile _Up type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp, _Up, true, true>
-{
-    typedef const volatile _Up type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp, _Up, true, true>
+    {
+        typedef const volatile _Up type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp&, _Up, false, false>
-{
-    typedef _Up& type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp&, _Up, false, false>
+    {
+        typedef _Up& type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp&, _Up, true, false>
-{
-    typedef const _Up& type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp&, _Up, true, false>
+    {
+        typedef const _Up& type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp&, _Up, false, true>
-{
-    typedef volatile _Up& type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp&, _Up, false, true>
+    {
+        typedef volatile _Up& type;
+    };
 
-template <class _Tp, class _Up>
-struct __apply_cv<_Tp&, _Up, true, true>
-{
-    typedef const volatile _Up& type;
-};
+    template <class _Tp, class _Up>
+    struct apply_cv<_Tp&, _Up, true, true>
+    {
+        typedef const volatile _Up& type;
+    };
 
-template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
-struct __libcpp_make_signed
-{
-};
+    template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
+    struct libcpp_make_signed
+    {
+    };
 
-template <class _Tp>
-struct __libcpp_make_signed<_Tp, true>
-{
-    typedef typename __find_first<__signed_types, sizeof(_Tp)>::type type;
-};
+    template <class _Tp>
+    struct libcpp_make_signed<_Tp, true>
+    {
+        typedef typename find_first<signed_types, sizeof(_Tp)>::type type;
+    };
 
-template <>
-struct __libcpp_make_signed<bool, true>
-{
-};
-template <>
-struct __libcpp_make_signed<signed short, true>
-{
-    typedef short type;
-};
-template <>
-struct __libcpp_make_signed<unsigned short, true>
-{
-    typedef short type;
-};
-template <>
-struct __libcpp_make_signed<signed int, true>
-{
-    typedef int type;
-};
-template <>
-struct __libcpp_make_signed<unsigned int, true>
-{
-    typedef int type;
-};
-template <>
-struct __libcpp_make_signed<signed long, true>
-{
-    typedef long type;
-};
-template <>
-struct __libcpp_make_signed<unsigned long, true>
-{
-    typedef long type;
-};
-template <>
-struct __libcpp_make_signed<signed long long, true>
-{
-    typedef long long type;
-};
-template <>
-struct __libcpp_make_signed<unsigned long long, true>
-{
-    typedef long long type;
-};
+    template <>
+    struct libcpp_make_signed<bool, true>
+    {
+    };
+    template <>
+    struct libcpp_make_signed<signed short, true>
+    {
+        typedef short type;
+    };
+    template <>
+    struct libcpp_make_signed<unsigned short, true>
+    {
+        typedef short type;
+    };
+    template <>
+    struct libcpp_make_signed<signed int, true>
+    {
+        typedef int type;
+    };
+    template <>
+    struct libcpp_make_signed<unsigned int, true>
+    {
+        typedef int type;
+    };
+    template <>
+    struct libcpp_make_signed<signed long, true>
+    {
+        typedef long type;
+    };
+    template <>
+    struct libcpp_make_signed<unsigned long, true>
+    {
+        typedef long type;
+    };
+    template <>
+    struct libcpp_make_signed<signed long long, true>
+    {
+        typedef long long type;
+    };
+    template <>
+    struct libcpp_make_signed<unsigned long long, true>
+    {
+        typedef long long type;
+    };
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-template <>
-struct __libcpp_make_signed<__int128_t, true>
-{
-    typedef __int128_t type;
-};
-template <>
-struct __libcpp_make_signed<__uint128_t, true>
-{
-    typedef __int128_t type;
-};
+    template <>
+    struct libcpp_make_signed<__int128_t, true>
+    {
+        typedef __int128_t type;
+    };
+    template <>
+    struct libcpp_make_signed<__uint128_t, true>
+    {
+        typedef __int128_t type;
+    };
 #endif
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS make_signed
 {
-    typedef typename __apply_cv<_Tp, typename __libcpp_make_signed<typename remove_cv<_Tp>::type>::type>::type type;
+    typedef typename details::apply_cv<_Tp, typename details::libcpp_make_signed<typename remove_cv<_Tp>::type>::type>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -2204,78 +2306,81 @@ template <class _Tp>
 using make_signed_t = typename make_signed<_Tp>::type;
 #endif
 
-template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
-struct __libcpp_make_unsigned
+namespace details
 {
-};
+    template <class _Tp, bool = is_integral<_Tp>::value || is_enum<_Tp>::value>
+    struct libcpp_make_unsigned
+    {
+    };
 
-template <class _Tp>
-struct __libcpp_make_unsigned<_Tp, true>
-{
-    typedef typename __find_first<__unsigned_types, sizeof(_Tp)>::type type;
-};
+    template <class _Tp>
+    struct libcpp_make_unsigned<_Tp, true>
+    {
+        typedef typename find_first<unsigned_types, sizeof(_Tp)>::type type;
+    };
 
-template <>
-struct __libcpp_make_unsigned<bool, true>
-{
-};
-template <>
-struct __libcpp_make_unsigned<signed short, true>
-{
-    typedef unsigned short type;
-};
-template <>
-struct __libcpp_make_unsigned<unsigned short, true>
-{
-    typedef unsigned short type;
-};
-template <>
-struct __libcpp_make_unsigned<signed int, true>
-{
-    typedef unsigned int type;
-};
-template <>
-struct __libcpp_make_unsigned<unsigned int, true>
-{
-    typedef unsigned int type;
-};
-template <>
-struct __libcpp_make_unsigned<signed long, true>
-{
-    typedef unsigned long type;
-};
-template <>
-struct __libcpp_make_unsigned<unsigned long, true>
-{
-    typedef unsigned long type;
-};
-template <>
-struct __libcpp_make_unsigned<signed long long, true>
-{
-    typedef unsigned long long type;
-};
-template <>
-struct __libcpp_make_unsigned<unsigned long long, true>
-{
-    typedef unsigned long long type;
-};
+    template <>
+    struct libcpp_make_unsigned<bool, true>
+    {
+    };
+    template <>
+    struct libcpp_make_unsigned<signed short, true>
+    {
+        typedef unsigned short type;
+    };
+    template <>
+    struct libcpp_make_unsigned<unsigned short, true>
+    {
+        typedef unsigned short type;
+    };
+    template <>
+    struct libcpp_make_unsigned<signed int, true>
+    {
+        typedef unsigned int type;
+    };
+    template <>
+    struct libcpp_make_unsigned<unsigned int, true>
+    {
+        typedef unsigned int type;
+    };
+    template <>
+    struct libcpp_make_unsigned<signed long, true>
+    {
+        typedef unsigned long type;
+    };
+    template <>
+    struct libcpp_make_unsigned<unsigned long, true>
+    {
+        typedef unsigned long type;
+    };
+    template <>
+    struct libcpp_make_unsigned<signed long long, true>
+    {
+        typedef unsigned long long type;
+    };
+    template <>
+    struct libcpp_make_unsigned<unsigned long long, true>
+    {
+        typedef unsigned long long type;
+    };
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-template <>
-struct __libcpp_make_unsigned<__int128_t, true>
-{
-    typedef __uint128_t type;
-};
-template <>
-struct __libcpp_make_unsigned<__uint128_t, true>
-{
-    typedef __uint128_t type;
-};
+    template <>
+    struct libcpp_make_unsigned<__int128_t, true>
+    {
+        typedef __uint128_t type;
+    };
+    template <>
+    struct libcpp_make_unsigned<__uint128_t, true>
+    {
+        typedef __uint128_t type;
+    };
 #endif
+} // namespace details
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS make_unsigned
 {
-    typedef typename __apply_cv<_Tp, typename __libcpp_make_unsigned<typename remove_cv<_Tp>::type>::type>::type type;
+    typedef typename details::apply_cv<_Tp, typename details::libcpp_make_unsigned<typename remove_cv<_Tp>::type>::type>::type type;
 };
 
 #if __WI_LIBCPP_STD_VER > 11
@@ -2328,50 +2433,56 @@ struct __WI_LIBCPP_TEMPLATE_VIS common_type<_Tp> : public common_type<_Tp, _Tp>
 
 // bullet 3 - sizeof...(Tp) == 2
 
-template <class _Tp, class _Up, class = void>
-struct __common_type2_imp
+namespace details
 {
-};
+    template <class _Tp, class _Up, class = void>
+    struct common_type2_imp
+    {
+    };
+
+    template <class _Tp, class _Up>
+    struct common_type2_imp<_Tp, _Up, typename void_t_impl<decltype(true ? declval<_Tp>() : declval<_Up>())>::type>
+    {
+        typedef typename decay<decltype(true ? declval<_Tp>() : declval<_Up>())>::type type;
+    };
+
+    template <class _Tp, class _Up, class _DTp = typename decay<_Tp>::type, class _DUp = typename decay<_Up>::type>
+    using common_type2 =
+        typename conditional<is_same<_Tp, _DTp>::value && is_same<_Up, _DUp>::value, common_type2_imp<_Tp, _Up>, common_type<_DTp, _DUp>>::type;
+} // namespace details
 
 template <class _Tp, class _Up>
-struct __common_type2_imp<_Tp, _Up, typename __void_t<decltype(true ? declval<_Tp>() : declval<_Up>())>::type>
-{
-    typedef typename decay<decltype(true ? declval<_Tp>() : declval<_Up>())>::type type;
-};
-
-template <class _Tp, class _Up, class _DTp = typename decay<_Tp>::type, class _DUp = typename decay<_Up>::type>
-using __common_type2 =
-    typename conditional<is_same<_Tp, _DTp>::value && is_same<_Up, _DUp>::value, __common_type2_imp<_Tp, _Up>, common_type<_DTp, _DUp>>::type;
-
-template <class _Tp, class _Up>
-struct __WI_LIBCPP_TEMPLATE_VIS common_type<_Tp, _Up> : __common_type2<_Tp, _Up>
+struct __WI_LIBCPP_TEMPLATE_VIS common_type<_Tp, _Up> : details::common_type2<_Tp, _Up>
 {
 };
 
 // bullet 4 - sizeof...(Tp) > 2
 
-template <class... Tp>
-struct __common_types;
-
-template <class, class = void>
-struct __common_type_impl
+namespace details
 {
-};
+    template <class... Tp>
+    struct common_types;
 
-template <class _Tp, class _Up>
-struct __common_type_impl<__common_types<_Tp, _Up>, typename __void_t<typename common_type<_Tp, _Up>::type>::type>
-{
-    typedef typename common_type<_Tp, _Up>::type type;
-};
+    template <class, class = void>
+    struct common_type_impl
+    {
+    };
+
+    template <class _Tp, class _Up>
+    struct common_type_impl<common_types<_Tp, _Up>, typename void_t_impl<typename common_type<_Tp, _Up>::type>::type>
+    {
+        typedef typename common_type<_Tp, _Up>::type type;
+    };
+
+    template <class _Tp, class _Up, class... _Vp>
+    struct common_type_impl<common_types<_Tp, _Up, _Vp...>, typename void_t_impl<typename common_type<_Tp, _Up>::type>::type>
+        : common_type_impl<common_types<typename common_type<_Tp, _Up>::type, _Vp...>>
+    {
+    };
+} // namespace details
 
 template <class _Tp, class _Up, class... _Vp>
-struct __common_type_impl<__common_types<_Tp, _Up, _Vp...>, typename __void_t<typename common_type<_Tp, _Up>::type>::type>
-    : __common_type_impl<__common_types<typename common_type<_Tp, _Up>::type, _Vp...>>
-{
-};
-
-template <class _Tp, class _Up, class... _Vp>
-struct __WI_LIBCPP_TEMPLATE_VIS common_type<_Tp, _Up, _Vp...> : __common_type_impl<__common_types<_Tp, _Up, _Vp...>>
+struct __WI_LIBCPP_TEMPLATE_VIS common_type<_Tp, _Up, _Vp...> : details::common_type_impl<details::common_types<_Tp, _Up, _Vp...>>
 {
 };
 
@@ -2384,30 +2495,33 @@ using common_type_t = typename common_type<_Tp...>::type;
 
 // is_assignable
 
-template <typename, typename _Tp>
-struct __select_2nd
+namespace details
 {
-    typedef _Tp type;
-};
+    template <typename, typename _Tp>
+    struct select_2nd
+    {
+        typedef _Tp type;
+    };
+
+    template <class _Tp, class _Arg>
+    typename select_2nd<decltype((declval<_Tp>() = declval<_Arg>())), true_type>::type is_assignable_test(int);
+
+    template <class, class>
+    false_type is_assignable_test(...);
+
+    template <class _Tp, class _Arg, bool = is_void<_Tp>::value || is_void<_Arg>::value>
+    struct is_assignable_imp : public decltype((details::is_assignable_test<_Tp, _Arg>(0)))
+    {
+    };
+
+    template <class _Tp, class _Arg>
+    struct is_assignable_imp<_Tp, _Arg, true> : public false_type
+    {
+    };
+} // namespace details
 
 template <class _Tp, class _Arg>
-typename __select_2nd<decltype((declval<_Tp>() = declval<_Arg>())), true_type>::type __is_assignable_test(int);
-
-template <class, class>
-false_type __is_assignable_test(...);
-
-template <class _Tp, class _Arg, bool = is_void<_Tp>::value || is_void<_Arg>::value>
-struct __is_assignable_imp : public decltype((__is_assignable_test<_Tp, _Arg>(0)))
-{
-};
-
-template <class _Tp, class _Arg>
-struct __is_assignable_imp<_Tp, _Arg, true> : public false_type
-{
-};
-
-template <class _Tp, class _Arg>
-struct is_assignable : public __is_assignable_imp<_Tp, _Arg>
+struct is_assignable : public details::is_assignable_imp<_Tp, _Arg>
 {
 };
 
@@ -2466,53 +2580,56 @@ struct is_destructible : public integral_constant<bool, __is_destructible(_Tp)>
 //  Otherwise, return "std::declval<_Up&>().~_Up()" is well-formed
 //    where _Up is remove_all_extents<_Tp>::type
 
-template <class>
-struct __is_destructible_apply
+namespace details
 {
-    typedef int type;
-};
+    template <class>
+    struct is_destructible_apply
+    {
+        typedef int type;
+    };
 
-template <typename _Tp>
-struct __is_destructor_wellformed
-{
-    template <typename _Tp1>
-    static char __test(typename __is_destructible_apply<decltype(declval<_Tp1&>().~_Tp1())>::type);
+    template <typename _Tp>
+    struct is_destructor_wellformed
+    {
+        template <typename _Tp1>
+        static char __test(typename is_destructible_apply<decltype(declval<_Tp1&>().~_Tp1())>::type);
 
-    template <typename _Tp1>
-    static __two __test(...);
+        template <typename _Tp1>
+        static two __test(...);
 
-    static const bool value = sizeof(__test<_Tp>(12)) == sizeof(char);
-};
+        static const bool value = sizeof(__test<_Tp>(12)) == sizeof(char);
+    };
 
-template <class _Tp, bool>
-struct __destructible_imp;
+    template <class _Tp, bool>
+    struct destructible_imp;
+
+    template <class _Tp>
+    struct destructible_imp<_Tp, false>
+        : public integral_constant<bool, is_destructor_wellformed<typename remove_all_extents<_Tp>::type>::value>
+    {
+    };
+
+    template <class _Tp>
+    struct destructible_imp<_Tp, true> : public true_type
+    {
+    };
+
+    template <class _Tp, bool>
+    struct destructible_false;
+
+    template <class _Tp>
+    struct destructible_false<_Tp, false> : public destructible_imp<_Tp, is_reference<_Tp>::value>
+    {
+    };
+
+    template <class _Tp>
+    struct destructible_false<_Tp, true> : public false_type
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __destructible_imp<_Tp, false>
-    : public integral_constant<bool, __is_destructor_wellformed<typename remove_all_extents<_Tp>::type>::value>
-{
-};
-
-template <class _Tp>
-struct __destructible_imp<_Tp, true> : public true_type
-{
-};
-
-template <class _Tp, bool>
-struct __destructible_false;
-
-template <class _Tp>
-struct __destructible_false<_Tp, false> : public __destructible_imp<_Tp, is_reference<_Tp>::value>
-{
-};
-
-template <class _Tp>
-struct __destructible_false<_Tp, true> : public false_type
-{
-};
-
-template <class _Tp>
-struct is_destructible : public __destructible_false<_Tp, is_function<_Tp>::value>
+struct is_destructible : public details::destructible_false<_Tp, is_function<_Tp>::value>
 {
 };
 
@@ -2593,23 +2710,26 @@ inline __WI_LIBCPP_INLINE_VISIBILITY _T1 exchange(_T1& __obj, const _T2& __new_v
     return __old_value;
 }
 
-template <class _Tp>
-class __rv
+namespace details
 {
-    typedef typename remove_reference<_Tp>::type _Trr;
-    _Trr& t_;
+    template <class _Tp>
+    class rv
+    {
+        typedef typename remove_reference<_Tp>::type _Trr;
+        _Trr& t_;
 
-public:
-    __WI_LIBCPP_INLINE_VISIBILITY
-    _Trr* operator->()
-    {
-        return &t_;
-    }
-    __WI_LIBCPP_INLINE_VISIBILITY
-    explicit __rv(_Trr& __t) : t_(__t)
-    {
-    }
-};
+    public:
+        __WI_LIBCPP_INLINE_VISIBILITY
+        _Trr* operator->()
+        {
+            return &t_;
+        }
+        __WI_LIBCPP_INLINE_VISIBILITY
+        explicit rv(_Trr& __t) : t_(__t)
+        {
+        }
+    };
+} // namespace details
 
 #endif // __WI_LIBCPP_HAS_NO_RVALUE_REFERENCES
 
@@ -2642,508 +2762,511 @@ struct __WI_LIBCPP_TEMPLATE_VIS less<void>
 };
 #endif
 
+namespace details
+{
 #ifndef __WI_LIBCPP_HAS_NO_RVALUE_REFERENCES
 
-template <class _Tp>
-inline __WI_LIBCPP_INLINE_VISIBILITY typename decay<_Tp>::type __decay_copy(_Tp&& __t)
-{
-    return wistd::forward<_Tp>(__t);
-}
+    template <class _Tp>
+    inline __WI_LIBCPP_INLINE_VISIBILITY typename decay<_Tp>::type decay_copy(_Tp&& __t)
+    {
+        return wistd::forward<_Tp>(__t);
+    }
 
 #else
 
-template <class _Tp>
-inline __WI_LIBCPP_INLINE_VISIBILITY typename decay<_Tp>::type __decay_copy(const _Tp& __t)
-{
-    return wistd::forward<_Tp>(__t);
-}
+    template <class _Tp>
+    inline __WI_LIBCPP_INLINE_VISIBILITY typename decay<_Tp>::type decay_copy(const _Tp& __t)
+    {
+        return wistd::forward<_Tp>(__t);
+    }
 
 #endif
 
 #ifndef __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
 #if __WI_HAS_FEATURE_REFERENCE_QUALIFIED_FUNCTIONS || (defined(__WI_GNUC_VER) && __WI_GNUC_VER >= 409)
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...)&, true, false>
-{
-    typedef _Class& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...)&, true, false>
+    {
+        typedef _Class& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...)&, true, false>
-{
-    typedef _Class& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...)&, true, false>
+    {
+        typedef _Class& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const&, true, false>
-{
-    typedef _Class const& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const&, true, false>
+    {
+        typedef _Class const& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const&, true, false>
-{
-    typedef _Class const& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const&, true, false>
+    {
+        typedef _Class const& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) volatile&, true, false>
-{
-    typedef _Class volatile& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) volatile&, true, false>
+    {
+        typedef _Class volatile& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) volatile&, true, false>
-{
-    typedef _Class volatile& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) volatile&, true, false>
+    {
+        typedef _Class volatile& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const volatile&, true, false>
-{
-    typedef _Class const volatile& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const volatile&, true, false>
+    {
+        typedef _Class const volatile& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const volatile&, true, false>
-{
-    typedef _Class const volatile& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const volatile&, true, false>
+    {
+        typedef _Class const volatile& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...)&&, true, false>
-{
-    typedef _Class&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...)&&, true, false>
+    {
+        typedef _Class&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...)&&, true, false>
-{
-    typedef _Class&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...)&&, true, false>
+    {
+        typedef _Class&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const&&, true, false>
-{
-    typedef _Class const&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const&&, true, false>
+    {
+        typedef _Class const&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const&&, true, false>
-{
-    typedef _Class const&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const&&, true, false>
+    {
+        typedef _Class const&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) volatile&&, true, false>
-{
-    typedef _Class volatile&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) volatile&&, true, false>
+    {
+        typedef _Class volatile&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) volatile&&, true, false>
-{
-    typedef _Class volatile&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) volatile&&, true, false>
+    {
+        typedef _Class volatile&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const volatile&&, true, false>
-{
-    typedef _Class const volatile&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param...) const volatile&&, true, false>
+    {
+        typedef _Class const volatile&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param...);
+    };
 
-template <class _Rp, class _Class, class... _Param>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const volatile&&, true, false>
-{
-    typedef _Class const volatile&& _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_Param..., ...);
-};
+    template <class _Rp, class _Class, class... _Param>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_Param..., ...) const volatile&&, true, false>
+    {
+        typedef _Class const volatile&& _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_Param..., ...);
+    };
 
 #endif // __WI_HAS_FEATURE_REFERENCE_QUALIFIED_FUNCTIONS || __WI_GNUC_VER >= 409
 
 #else // __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)();
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)();
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(...), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(...);
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(...), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(...);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, ...);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...), true, false>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...), true, false>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)() const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)();
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)() const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)();
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(...) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(...);
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(...) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(...);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, ...);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...) const, true, false>
-{
-    typedef _Class const _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...) const, true, false>
+    {
+        typedef _Class const _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)() volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)();
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)() volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)();
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(...) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(...);
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(...) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(...);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, ...);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...) volatile, true, false>
-{
-    typedef _Class volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...) volatile, true, false>
+    {
+        typedef _Class volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)() const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)();
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)() const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)();
+    };
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(...) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(...);
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(...) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(...);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0);
+    };
 
-template <class _Rp, class _Class, class _P0>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, ...);
-};
+    template <class _Rp, class _Class, class _P0>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, ...) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, ...) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, ...);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2);
+    };
 
-template <class _Rp, class _Class, class _P0, class _P1, class _P2>
-struct __member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...) const volatile, true, false>
-{
-    typedef _Class const volatile _ClassType;
-    typedef _Rp _ReturnType;
-    typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
-};
+    template <class _Rp, class _Class, class _P0, class _P1, class _P2>
+    struct member_pointer_traits_imp<_Rp (_Class::*)(_P0, _P1, _P2, ...) const volatile, true, false>
+    {
+        typedef _Class const volatile _ClassType;
+        typedef _Rp _ReturnType;
+        typedef _Rp(_FnType)(_P0, _P1, _P2, ...);
+    };
 
 #endif // __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Rp, class _Class>
-struct __member_pointer_traits_imp<_Rp _Class::*, false, true>
-{
-    typedef _Class _ClassType;
-    typedef _Rp _ReturnType;
-};
+    template <class _Rp, class _Class>
+    struct member_pointer_traits_imp<_Rp _Class::*, false, true>
+    {
+        typedef _Class _ClassType;
+        typedef _Rp _ReturnType;
+    };
 
-template <class _Mp>
-struct __member_pointer_traits
-    : public __member_pointer_traits_imp<typename remove_cv<_Mp>::type, is_member_function_pointer<_Mp>::value, is_member_object_pointer<_Mp>::value>
-{
-    //     typedef ... _ClassType;
-    //     typedef ... _ReturnType;
-    //     typedef ... _FnType;
-};
+    template <class _Mp>
+    struct member_pointer_traits
+        : public member_pointer_traits_imp<typename remove_cv<_Mp>::type, is_member_function_pointer<_Mp>::value, is_member_object_pointer<_Mp>::value>
+    {
+        //     typedef ... _ClassType;
+        //     typedef ... _ReturnType;
+        //     typedef ... _FnType;
+    };
 
-template <class _DecayedFp>
-struct __member_pointer_class_type
-{
-};
+    template <class _DecayedFp>
+    struct member_pointer_class_type
+    {
+    };
 
-template <class _Ret, class _ClassType>
-struct __member_pointer_class_type<_Ret _ClassType::*>
-{
-    typedef _ClassType type;
-};
+    template <class _Ret, class _ClassType>
+    struct member_pointer_class_type<_Ret _ClassType::*>
+    {
+        typedef _ClassType type;
+    };
+} // namespace details
 
 // result_of
 
@@ -3152,101 +3275,104 @@ class result_of;
 
 #ifdef __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Fn, bool, bool>
-class __result_of
+namespace details
 {
-};
+    template <class _Fn, bool, bool>
+    class result_of_impl
+    {
+    };
 
-template <class _Fn>
-class __result_of<_Fn(), true, false>
-{
-public:
-    typedef decltype(declval<_Fn>()()) type;
-};
+    template <class _Fn>
+    class result_of_impl<_Fn(), true, false>
+    {
+    public:
+        typedef decltype(declval<_Fn>()()) type;
+    };
 
-template <class _Fn, class _A0>
-class __result_of<_Fn(_A0), true, false>
-{
-public:
-    typedef decltype(declval<_Fn>()(declval<_A0>())) type;
-};
+    template <class _Fn, class _A0>
+    class result_of_impl<_Fn(_A0), true, false>
+    {
+    public:
+        typedef decltype(declval<_Fn>()(declval<_A0>())) type;
+    };
 
-template <class _Fn, class _A0, class _A1>
-class __result_of<_Fn(_A0, _A1), true, false>
-{
-public:
-    typedef decltype(declval<_Fn>()(declval<_A0>(), declval<_A1>())) type;
-};
+    template <class _Fn, class _A0, class _A1>
+    class result_of_impl<_Fn(_A0, _A1), true, false>
+    {
+    public:
+        typedef decltype(declval<_Fn>()(declval<_A0>(), declval<_A1>())) type;
+    };
 
-template <class _Fn, class _A0, class _A1, class _A2>
-class __result_of<_Fn(_A0, _A1, _A2), true, false>
-{
-public:
-    typedef decltype(declval<_Fn>()(declval<_A0>(), declval<_A1>(), declval<_A2>())) type;
-};
+    template <class _Fn, class _A0, class _A1, class _A2>
+    class result_of_impl<_Fn(_A0, _A1, _A2), true, false>
+    {
+    public:
+        typedef decltype(declval<_Fn>()(declval<_A0>(), declval<_A1>(), declval<_A2>())) type;
+    };
 
-template <class _Mp, class _Tp, bool _IsMemberFunctionPtr>
-struct __result_of_mp;
+    template <class _Mp, class _Tp, bool _IsMemberFunctionPtr>
+    struct result_of_mp;
 
-// member function pointer
+    // member function pointer
 
-template <class _Mp, class _Tp>
-struct __result_of_mp<_Mp, _Tp, true> : public __identity<typename __member_pointer_traits<_Mp>::_ReturnType>
-{
-};
+    template <class _Mp, class _Tp>
+    struct result_of_mp<_Mp, _Tp, true> : public identity<typename member_pointer_traits<_Mp>::_ReturnType>
+    {
+    };
 
-// member data pointer
+    // member data pointer
 
-template <class _Mp, class _Tp, bool>
-struct __result_of_mdp;
+    template <class _Mp, class _Tp, bool>
+    struct result_of_mdp;
 
-template <class _Rp, class _Class, class _Tp>
-struct __result_of_mdp<_Rp _Class::*, _Tp, false>
-{
-    typedef typename __apply_cv<decltype(*declval<_Tp>()), _Rp>::type& type;
-};
+    template <class _Rp, class _Class, class _Tp>
+    struct result_of_mdp<_Rp _Class::*, _Tp, false>
+    {
+        typedef typename apply_cv<decltype(*declval<_Tp>()), _Rp>::type& type;
+    };
 
-template <class _Rp, class _Class, class _Tp>
-struct __result_of_mdp<_Rp _Class::*, _Tp, true>
-{
-    typedef typename __apply_cv<_Tp, _Rp>::type& type;
-};
+    template <class _Rp, class _Class, class _Tp>
+    struct result_of_mdp<_Rp _Class::*, _Tp, true>
+    {
+        typedef typename apply_cv<_Tp, _Rp>::type& type;
+    };
 
-template <class _Rp, class _Class, class _Tp>
-struct __result_of_mp<_Rp _Class::*, _Tp, false>
-    : public __result_of_mdp<_Rp _Class::*, _Tp, is_base_of<_Class, typename remove_reference<_Tp>::type>::value>
-{
-};
+    template <class _Rp, class _Class, class _Tp>
+    struct result_of_mp<_Rp _Class::*, _Tp, false>
+        : public result_of_mdp<_Rp _Class::*, _Tp, is_base_of<_Class, typename remove_reference<_Tp>::type>::value>
+    {
+    };
 
-template <class _Fn, class _Tp>
-class __result_of<_Fn(_Tp), false, true> // _Fn must be member pointer
-    : public __result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
-{
-};
+    template <class _Fn, class _Tp>
+    class result_of_impl<_Fn(_Tp), false, true> // _Fn must be member pointer
+        : public result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
+    {
+    };
 
-template <class _Fn, class _Tp, class _A0>
-class __result_of<_Fn(_Tp, _A0), false, true> // _Fn must be member pointer
-    : public __result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
-{
-};
+    template <class _Fn, class _Tp, class _A0>
+    class result_of_impl<_Fn(_Tp, _A0), false, true> // _Fn must be member pointer
+        : public result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
+    {
+    };
 
-template <class _Fn, class _Tp, class _A0, class _A1>
-class __result_of<_Fn(_Tp, _A0, _A1), false, true> // _Fn must be member pointer
-    : public __result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
-{
-};
+    template <class _Fn, class _Tp, class _A0, class _A1>
+    class result_of_impl<_Fn(_Tp, _A0, _A1), false, true> // _Fn must be member pointer
+        : public result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
+    {
+    };
 
-template <class _Fn, class _Tp, class _A0, class _A1, class _A2>
-class __result_of<_Fn(_Tp, _A0, _A1, _A2), false, true> // _Fn must be member pointer
-    : public __result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
-{
-};
+    template <class _Fn, class _Tp, class _A0, class _A1, class _A2>
+    class result_of_impl<_Fn(_Tp, _A0, _A1, _A2), false, true> // _Fn must be member pointer
+        : public result_of_mp<typename remove_reference<_Fn>::type, _Tp, is_member_function_pointer<typename remove_reference<_Fn>::type>::value>
+    {
+    };
+} // namespace details
 
 // result_of
 
 template <class _Fn>
 class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn()>
-    : public __result_of<
+    : public details::result_of_impl<
           _Fn(),
           is_class<typename remove_reference<_Fn>::type>::value ||
               is_function<typename remove_pointer<typename remove_reference<_Fn>::type>::type>::value,
@@ -3256,7 +3382,7 @@ class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn()>
 
 template <class _Fn, class _A0>
 class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn(_A0)>
-    : public __result_of<
+    : public details::result_of_impl<
           _Fn(_A0),
           is_class<typename remove_reference<_Fn>::type>::value ||
               is_function<typename remove_pointer<typename remove_reference<_Fn>::type>::type>::value,
@@ -3266,7 +3392,7 @@ class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn(_A0)>
 
 template <class _Fn, class _A0, class _A1>
 class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn(_A0, _A1)>
-    : public __result_of<
+    : public details::result_of_impl<
           _Fn(_A0, _A1),
           is_class<typename remove_reference<_Fn>::type>::value ||
               is_function<typename remove_pointer<typename remove_reference<_Fn>::type>::type>::value,
@@ -3276,7 +3402,7 @@ class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn(_A0, _A1)>
 
 template <class _Fn, class _A0, class _A1, class _A2>
 class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn(_A0, _A1, _A2)>
-    : public __result_of<
+    : public details::result_of_impl<
           _Fn(_A0, _A1, _A2),
           is_class<typename remove_reference<_Fn>::type>::value ||
               is_function<typename remove_pointer<typename remove_reference<_Fn>::type>::type>::value,
@@ -3288,120 +3414,126 @@ class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fn(_A0, _A1, _A2)>
 
 // template <class T, class... Args> struct is_constructible;
 
-namespace __is_construct
+namespace details
 {
-    struct __nat
+    namespace is_construct
     {
-    };
-} // namespace __is_construct
+        struct nat
+        {
+        };
+    } // namespace is_construct
+} // namespace details
 
 #if !defined(__WI_LIBCPP_CXX03_LANG) && (!__WI_HAS_FEATURE_IS_CONSTRUCTIBLE || defined(__WI_LIBCPP_TESTING_FALLBACK_IS_CONSTRUCTIBLE))
 
-template <class _Tp, class... _Args>
-struct __libcpp_is_constructible;
-
-template <class _To, class _From>
-struct __is_invalid_base_to_derived_cast
+namespace details
 {
-    static_assert(is_reference<_To>::value, "Wrong specialization");
-    using _RawFrom = __uncvref_t<_From>;
-    using _RawTo = __uncvref_t<_To>;
-    static const bool value =
-        __lazy_and<__lazy_not<is_same<_RawFrom, _RawTo>>, is_base_of<_RawFrom, _RawTo>, __lazy_not<__libcpp_is_constructible<_RawTo, _From>>>::value;
-};
+    template <class _Tp, class... _Args>
+    struct libcpp_is_constructible;
 
-template <class _To, class _From>
-struct __is_invalid_lvalue_to_rvalue_cast : false_type
-{
-    static_assert(is_reference<_To>::value, "Wrong specialization");
-};
+    template <class _To, class _From>
+    struct is_invalid_base_to_derived_cast
+    {
+        static_assert(is_reference<_To>::value, "Wrong specialization");
+        using _RawFrom = uncvref_t<_From>;
+        using _RawTo = uncvref_t<_To>;
+        static const bool value =
+            lazy_and<lazy_not<is_same<_RawFrom, _RawTo>>, is_base_of<_RawFrom, _RawTo>, lazy_not<libcpp_is_constructible<_RawTo, _From>>>::value;
+    };
 
-template <class _ToRef, class _FromRef>
-struct __is_invalid_lvalue_to_rvalue_cast<_ToRef&&, _FromRef&>
-{
-    using _RawFrom = __uncvref_t<_FromRef>;
-    using _RawTo = __uncvref_t<_ToRef>;
-    static const bool value =
-        __lazy_and<__lazy_not<is_function<_RawTo>>, __lazy_or<is_same<_RawFrom, _RawTo>, is_base_of<_RawTo, _RawFrom>>>::value;
-};
+    template <class _To, class _From>
+    struct is_invalid_lvalue_to_rvalue_cast : false_type
+    {
+        static_assert(is_reference<_To>::value, "Wrong specialization");
+    };
 
-struct __is_constructible_helper
-{
-    template <class _To>
-    static void __eat(_To);
+    template <class _ToRef, class _FromRef>
+    struct is_invalid_lvalue_to_rvalue_cast<_ToRef&&, _FromRef&>
+    {
+        using _RawFrom = uncvref_t<_FromRef>;
+        using _RawTo = uncvref_t<_ToRef>;
+        static const bool value =
+            lazy_and<lazy_not<is_function<_RawTo>>, lazy_or<is_same<_RawFrom, _RawTo>, is_base_of<_RawTo, _RawFrom>>>::value;
+    };
 
-    // This overload is needed to work around a Clang bug that disallows
-    // static_cast<T&&>(e) for non-reference-compatible types.
-    // Example: static_cast<int&&>(declval<double>());
-    // NOTE: The static_cast implementation below is required to support
-    //  classes with explicit conversion operators.
-    template <class _To, class _From, class = decltype(__eat<_To>(declval<_From>()))>
-    static true_type __test_cast(int);
+    struct is_constructible_helper
+    {
+        template <class _To>
+        static void __eat(_To);
 
-    template <class _To, class _From, class = decltype(static_cast<_To>(declval<_From>()))>
-    static integral_constant<bool, !__is_invalid_base_to_derived_cast<_To, _From>::value && !__is_invalid_lvalue_to_rvalue_cast<_To, _From>::value> __test_cast(
-        long);
+        // This overload is needed to work around a Clang bug that disallows
+        // static_cast<T&&>(e) for non-reference-compatible types.
+        // Example: static_cast<int&&>(declval<double>());
+        // NOTE: The static_cast implementation below is required to support
+        //  classes with explicit conversion operators.
+        template <class _To, class _From, class = decltype(__eat<_To>(declval<_From>()))>
+        static true_type __test_cast(int);
 
-    template <class, class>
-    static false_type __test_cast(...);
+        template <class _To, class _From, class = decltype(static_cast<_To>(declval<_From>()))>
+        static integral_constant<bool, !is_invalid_base_to_derived_cast<_To, _From>::value && !is_invalid_lvalue_to_rvalue_cast<_To, _From>::value> __test_cast(
+            long);
 
-    template <class _Tp, class... _Args, class = decltype(_Tp(declval<_Args>()...))>
-    static true_type __test_nary(int);
-    template <class _Tp, class...>
-    static false_type __test_nary(...);
+        template <class, class>
+        static false_type __test_cast(...);
 
-    template <class _Tp, class _A0, class = decltype(::new _Tp(declval<_A0>()))>
-    static is_destructible<_Tp> __test_unary(int);
-    template <class, class>
-    static false_type __test_unary(...);
-};
+        template <class _Tp, class... _Args, class = decltype(_Tp(declval<_Args>()...))>
+        static true_type __test_nary(int);
+        template <class _Tp, class...>
+        static false_type __test_nary(...);
 
-template <class _Tp, bool = is_void<_Tp>::value>
-struct __is_default_constructible : decltype(__is_constructible_helper::__test_nary<_Tp>(0))
-{
-};
+        template <class _Tp, class _A0, class = decltype(::new _Tp(declval<_A0>()))>
+        static is_destructible<_Tp> __test_unary(int);
+        template <class, class>
+        static false_type __test_unary(...);
+    };
 
-template <class _Tp>
-struct __is_default_constructible<_Tp, true> : false_type
-{
-};
+    template <class _Tp, bool = is_void<_Tp>::value>
+    struct is_default_constructible_impl : decltype(is_constructible_helper::__test_nary<_Tp>(0))
+    {
+    };
 
-template <class _Tp>
-struct __is_default_constructible<_Tp[], false> : false_type
-{
-};
+    template <class _Tp>
+    struct is_default_constructible_impl<_Tp, true> : false_type
+    {
+    };
 
-template <class _Tp, size_t _Nx>
-struct __is_default_constructible<_Tp[_Nx], false> : __is_default_constructible<typename remove_all_extents<_Tp>::type>
-{
-};
+    template <class _Tp>
+    struct is_default_constructible_impl<_Tp[], false> : false_type
+    {
+    };
 
-template <class _Tp, class... _Args>
-struct __libcpp_is_constructible
-{
-    static_assert(sizeof...(_Args) > 1, "Wrong specialization");
-    typedef decltype(__is_constructible_helper::__test_nary<_Tp, _Args...>(0)) type;
-};
+    template <class _Tp, size_t _Nx>
+    struct is_default_constructible_impl<_Tp[_Nx], false> : is_default_constructible_impl<typename remove_all_extents<_Tp>::type>
+    {
+    };
 
-template <class _Tp>
-struct __libcpp_is_constructible<_Tp> : __is_default_constructible<_Tp>
-{
-};
+    template <class _Tp, class... _Args>
+    struct libcpp_is_constructible
+    {
+        static_assert(sizeof...(_Args) > 1, "Wrong specialization");
+        typedef decltype(is_constructible_helper::__test_nary<_Tp, _Args...>(0)) type;
+    };
 
-template <class _Tp, class _A0>
-struct __libcpp_is_constructible<_Tp, _A0> : public decltype(__is_constructible_helper::__test_unary<_Tp, _A0>(0))
-{
-};
+    template <class _Tp>
+    struct libcpp_is_constructible<_Tp> : is_default_constructible_impl<_Tp>
+    {
+    };
 
-template <class _Tp, class _A0>
-struct __libcpp_is_constructible<_Tp&, _A0> : public decltype(__is_constructible_helper::__test_cast<_Tp&, _A0>(0))
-{
-};
+    template <class _Tp, class _A0>
+    struct libcpp_is_constructible<_Tp, _A0> : public decltype(is_constructible_helper::__test_unary<_Tp, _A0>(0))
+    {
+    };
 
-template <class _Tp, class _A0>
-struct __libcpp_is_constructible<_Tp&&, _A0> : public decltype(__is_constructible_helper::__test_cast<_Tp&&, _A0>(0))
-{
-};
+    template <class _Tp, class _A0>
+    struct libcpp_is_constructible<_Tp&, _A0> : public decltype(is_constructible_helper::__test_cast<_Tp&, _A0>(0))
+    {
+    };
+
+    template <class _Tp, class _A0>
+    struct libcpp_is_constructible<_Tp&&, _A0> : public decltype(is_constructible_helper::__test_cast<_Tp&&, _A0>(0))
+    {
+    };
+} // namespace details
 
 #endif
 
@@ -3412,7 +3544,7 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_constructible : public integral_constant<bool
 };
 #elif !defined(__WI_LIBCPP_CXX03_LANG)
 template <class _Tp, class... _Args>
-struct __WI_LIBCPP_TEMPLATE_VIS is_constructible : public __libcpp_is_constructible<_Tp, _Args...>::type
+struct __WI_LIBCPP_TEMPLATE_VIS is_constructible : public details::libcpp_is_constructible<_Tp, _Args...>::type
 {
 };
 #else
@@ -3420,128 +3552,131 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_constructible : public __libcpp_is_constructi
 
 //      main is_constructible0 test
 
-template <class _Tp>
-decltype((_Tp(), true_type())) __is_constructible0_test(_Tp&);
-
-false_type __is_constructible0_test(__any);
-
-template <class _Tp, class _A0>
-decltype((_Tp(declval<_A0>()), true_type())) __is_constructible1_test(_Tp&, _A0&);
-
-template <class _A0>
-false_type __is_constructible1_test(__any, _A0&);
-
-template <class _Tp, class _A0, class _A1>
-decltype((_Tp(declval<_A0>(), declval<_A1>()), true_type())) __is_constructible2_test(_Tp&, _A0&, _A1&);
-
-template <class _A0, class _A1>
-false_type __is_constructible2_test(__any, _A0&, _A1&);
-
-template <class _Tp, class _A0, class _A1, class _A2>
-decltype((_Tp(declval<_A0>(), declval<_A1>(), declval<_A2>()), true_type())) __is_constructible3_test(_Tp&, _A0&, _A1&, _A2&);
-
-template <class _A0, class _A1, class _A2>
-false_type __is_constructible3_test(__any, _A0&, _A1&, _A2&);
-
-template <bool, class _Tp>
-struct __is_constructible0_imp // false, _Tp is not a scalar
-    : public common_type<decltype(__is_constructible0_test(declval<_Tp&>()))>::type
+namespace details
 {
-};
+    template <class _Tp>
+    decltype((_Tp(), true_type())) is_constructible0_test(_Tp&);
 
-template <bool, class _Tp, class _A0>
-struct __is_constructible1_imp // false, _Tp is not a scalar
-    : public common_type<decltype(__is_constructible1_test(declval<_Tp&>(), declval<_A0&>()))>::type
-{
-};
+    false_type is_constructible0_test(any);
 
-template <bool, class _Tp, class _A0, class _A1>
-struct __is_constructible2_imp // false, _Tp is not a scalar
-    : public common_type<decltype(__is_constructible2_test(declval<_Tp&>(), declval<_A0>(), declval<_A1>()))>::type
-{
-};
+    template <class _Tp, class _A0>
+    decltype((_Tp(declval<_A0>()), true_type())) is_constructible1_test(_Tp&, _A0&);
 
-template <bool, class _Tp, class _A0, class _A1, class _A2>
-struct __is_constructible3_imp // false, _Tp is not a scalar
-    : public common_type<decltype(__is_constructible3_test(declval<_Tp&>(), declval<_A0>(), declval<_A1>(), declval<_A2>()))>::type
-{
-};
+    template <class _A0>
+    false_type is_constructible1_test(any, _A0&);
 
-//      handle scalars and reference types
+    template <class _Tp, class _A0, class _A1>
+    decltype((_Tp(declval<_A0>(), declval<_A1>()), true_type())) is_constructible2_test(_Tp&, _A0&, _A1&);
 
-//      Scalars are default constructible, references are not
+    template <class _A0, class _A1>
+    false_type is_constructible2_test(any, _A0&, _A1&);
 
-template <class _Tp>
-struct __is_constructible0_imp<true, _Tp> : public is_scalar<_Tp>
-{
-};
+    template <class _Tp, class _A0, class _A1, class _A2>
+    decltype((_Tp(declval<_A0>(), declval<_A1>(), declval<_A2>()), true_type())) is_constructible3_test(_Tp&, _A0&, _A1&, _A2&);
 
-template <class _Tp, class _A0>
-struct __is_constructible1_imp<true, _Tp, _A0> : public is_convertible<_A0, _Tp>
-{
-};
+    template <class _A0, class _A1, class _A2>
+    false_type is_constructible3_test(any, _A0&, _A1&, _A2&);
 
-template <class _Tp, class _A0, class _A1>
-struct __is_constructible2_imp<true, _Tp, _A0, _A1> : public false_type
-{
-};
+    template <bool, class _Tp>
+    struct is_constructible0_imp // false, _Tp is not a scalar
+        : public common_type<decltype(details::is_constructible0_test(declval<_Tp&>()))>::type
+    {
+    };
 
-template <class _Tp, class _A0, class _A1, class _A2>
-struct __is_constructible3_imp<true, _Tp, _A0, _A1, _A2> : public false_type
-{
-};
+    template <bool, class _Tp, class _A0>
+    struct is_constructible1_imp // false, _Tp is not a scalar
+        : public common_type<decltype(details::is_constructible1_test(declval<_Tp&>(), declval<_A0&>()))>::type
+    {
+    };
 
-//      Treat scalars and reference types separately
+    template <bool, class _Tp, class _A0, class _A1>
+    struct is_constructible2_imp // false, _Tp is not a scalar
+        : public common_type<decltype(details::is_constructible2_test(declval<_Tp&>(), declval<_A0>(), declval<_A1>()))>::type
+    {
+    };
 
-template <bool, class _Tp>
-struct __is_constructible0_void_check : public __is_constructible0_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp>
-{
-};
+    template <bool, class _Tp, class _A0, class _A1, class _A2>
+    struct is_constructible3_imp // false, _Tp is not a scalar
+        : public common_type<decltype(details::is_constructible3_test(declval<_Tp&>(), declval<_A0>(), declval<_A1>(), declval<_A2>()))>::type
+    {
+    };
 
-template <bool, class _Tp, class _A0>
-struct __is_constructible1_void_check : public __is_constructible1_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp, _A0>
-{
-};
+    //      handle scalars and reference types
 
-template <bool, class _Tp, class _A0, class _A1>
-struct __is_constructible2_void_check
-    : public __is_constructible2_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp, _A0, _A1>
-{
-};
+    //      Scalars are default constructible, references are not
 
-template <bool, class _Tp, class _A0, class _A1, class _A2>
-struct __is_constructible3_void_check
-    : public __is_constructible3_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp, _A0, _A1, _A2>
-{
-};
+    template <class _Tp>
+    struct is_constructible0_imp<true, _Tp> : public is_scalar<_Tp>
+    {
+    };
 
-//      If any of T or Args is void, is_constructible should be false
+    template <class _Tp, class _A0>
+    struct is_constructible1_imp<true, _Tp, _A0> : public is_convertible<_A0, _Tp>
+    {
+    };
 
-template <class _Tp>
-struct __is_constructible0_void_check<true, _Tp> : public false_type
-{
-};
+    template <class _Tp, class _A0, class _A1>
+    struct is_constructible2_imp<true, _Tp, _A0, _A1> : public false_type
+    {
+    };
 
-template <class _Tp, class _A0>
-struct __is_constructible1_void_check<true, _Tp, _A0> : public false_type
-{
-};
+    template <class _Tp, class _A0, class _A1, class _A2>
+    struct is_constructible3_imp<true, _Tp, _A0, _A1, _A2> : public false_type
+    {
+    };
 
-template <class _Tp, class _A0, class _A1>
-struct __is_constructible2_void_check<true, _Tp, _A0, _A1> : public false_type
-{
-};
+    //      Treat scalars and reference types separately
 
-template <class _Tp, class _A0, class _A1, class _A2>
-struct __is_constructible3_void_check<true, _Tp, _A0, _A1, _A2> : public false_type
-{
-};
+    template <bool, class _Tp>
+    struct is_constructible0_void_check : public is_constructible0_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp>
+    {
+    };
+
+    template <bool, class _Tp, class _A0>
+    struct is_constructible1_void_check : public is_constructible1_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp, _A0>
+    {
+    };
+
+    template <bool, class _Tp, class _A0, class _A1>
+    struct is_constructible2_void_check
+        : public is_constructible2_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp, _A0, _A1>
+    {
+    };
+
+    template <bool, class _Tp, class _A0, class _A1, class _A2>
+    struct is_constructible3_void_check
+        : public is_constructible3_imp<is_scalar<_Tp>::value || is_reference<_Tp>::value, _Tp, _A0, _A1, _A2>
+    {
+    };
+
+    //      If any of T or Args is void, is_constructible should be false
+
+    template <class _Tp>
+    struct is_constructible0_void_check<true, _Tp> : public false_type
+    {
+    };
+
+    template <class _Tp, class _A0>
+    struct is_constructible1_void_check<true, _Tp, _A0> : public false_type
+    {
+    };
+
+    template <class _Tp, class _A0, class _A1>
+    struct is_constructible2_void_check<true, _Tp, _A0, _A1> : public false_type
+    {
+    };
+
+    template <class _Tp, class _A0, class _A1, class _A2>
+    struct is_constructible3_void_check<true, _Tp, _A0, _A1, _A2> : public false_type
+    {
+    };
+} // namespace details
 
 //      is_constructible entry point
 
-template <class _Tp, class _A0 = __is_construct::__nat, class _A1 = __is_construct::__nat, class _A2 = __is_construct::__nat>
+template <class _Tp, class _A0 = details::is_construct::nat, class _A1 = details::is_construct::nat, class _A2 = details::is_construct::nat>
 struct __WI_LIBCPP_TEMPLATE_VIS is_constructible
-    : public __is_constructible3_void_check<
+    : public details::is_constructible3_void_check<
           is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value || is_void<_A0>::value || is_void<_A1>::value || is_void<_A2>::value,
           _Tp,
           _A0,
@@ -3551,67 +3686,74 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_constructible
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_constructible<_Tp, __is_construct::__nat, __is_construct::__nat>
-    : public __is_constructible0_void_check<is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value, _Tp>
+struct __WI_LIBCPP_TEMPLATE_VIS is_constructible<_Tp, details::is_construct::nat, details::is_construct::nat>
+    : public details::is_constructible0_void_check<is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value, _Tp>
 {
 };
 
 template <class _Tp, class _A0>
-struct __WI_LIBCPP_TEMPLATE_VIS is_constructible<_Tp, _A0, __is_construct::__nat>
-    : public __is_constructible1_void_check<is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value || is_void<_A0>::value, _Tp, _A0>
+struct __WI_LIBCPP_TEMPLATE_VIS is_constructible<_Tp, _A0, details::is_construct::nat>
+    : public details::is_constructible1_void_check<is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value || is_void<_A0>::value, _Tp, _A0>
 {
 };
 
 template <class _Tp, class _A0, class _A1>
-struct __WI_LIBCPP_TEMPLATE_VIS is_constructible<_Tp, _A0, _A1, __is_construct::__nat>
-    : public __is_constructible2_void_check<is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value || is_void<_A0>::value || is_void<_A1>::value, _Tp, _A0, _A1>
+struct __WI_LIBCPP_TEMPLATE_VIS is_constructible<_Tp, _A0, _A1, details::is_construct::nat>
+    : public details::is_constructible2_void_check<
+          is_void<_Tp>::value || is_abstract<_Tp>::value || is_function<_Tp>::value || is_void<_A0>::value || is_void<_A1>::value,
+          _Tp,
+          _A0,
+          _A1>
 {
 };
 
-//      Array types are default constructible if their element type
-//      is default constructible
-
-template <class _Ap, size_t _Np>
-struct __is_constructible0_imp<false, _Ap[_Np]> : public is_constructible<typename remove_all_extents<_Ap>::type>
+namespace details
 {
-};
+    //      Array types are default constructible if their element type
+    //      is default constructible
 
-template <class _Ap, size_t _Np, class _A0>
-struct __is_constructible1_imp<false, _Ap[_Np], _A0> : public false_type
-{
-};
+    template <class _Ap, size_t _Np>
+    struct is_constructible0_imp<false, _Ap[_Np]> : public is_constructible<typename remove_all_extents<_Ap>::type>
+    {
+    };
 
-template <class _Ap, size_t _Np, class _A0, class _A1>
-struct __is_constructible2_imp<false, _Ap[_Np], _A0, _A1> : public false_type
-{
-};
+    template <class _Ap, size_t _Np, class _A0>
+    struct is_constructible1_imp<false, _Ap[_Np], _A0> : public false_type
+    {
+    };
 
-template <class _Ap, size_t _Np, class _A0, class _A1, class _A2>
-struct __is_constructible3_imp<false, _Ap[_Np], _A0, _A1, _A2> : public false_type
-{
-};
+    template <class _Ap, size_t _Np, class _A0, class _A1>
+    struct is_constructible2_imp<false, _Ap[_Np], _A0, _A1> : public false_type
+    {
+    };
 
-//      Incomplete array types are not constructible
+    template <class _Ap, size_t _Np, class _A0, class _A1, class _A2>
+    struct is_constructible3_imp<false, _Ap[_Np], _A0, _A1, _A2> : public false_type
+    {
+    };
 
-template <class _Ap>
-struct __is_constructible0_imp<false, _Ap[]> : public false_type
-{
-};
+    //      Incomplete array types are not constructible
 
-template <class _Ap, class _A0>
-struct __is_constructible1_imp<false, _Ap[], _A0> : public false_type
-{
-};
+    template <class _Ap>
+    struct is_constructible0_imp<false, _Ap[]> : public false_type
+    {
+    };
 
-template <class _Ap, class _A0, class _A1>
-struct __is_constructible2_imp<false, _Ap[], _A0, _A1> : public false_type
-{
-};
+    template <class _Ap, class _A0>
+    struct is_constructible1_imp<false, _Ap[], _A0> : public false_type
+    {
+    };
 
-template <class _Ap, class _A0, class _A1, class _A2>
-struct __is_constructible3_imp<false, _Ap[], _A0, _A1, _A2> : public false_type
-{
-};
+    template <class _Ap, class _A0, class _A1>
+    struct is_constructible2_imp<false, _Ap[], _A0, _A1> : public false_type
+    {
+    };
+
+    template <class _Ap, class _A0, class _A1, class _A2>
+    struct is_constructible3_imp<false, _Ap[], _A0, _A1, _A2> : public false_type
+    {
+    };
+} // namespace details
 
 #endif // __WI_HAS_FEATURE_IS_CONSTRUCTIBLE
 
@@ -3714,7 +3856,7 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp&> : integral
 
 #else // __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Tp, class _A0 = __is_construct::__nat, class _A1 = __is_construct::__nat>
+template <class _Tp, class _A0 = details::is_construct::nat, class _A1 = details::is_construct::nat>
 struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible : false_type
 {
 };
@@ -3722,25 +3864,25 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible : false_type
 #if __WI_HAS_FEATURE_IS_TRIVIALLY_CONSTRUCTIBLE || __WI_GNUC_VER >= 501
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, __is_construct::__nat, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, details::is_construct::nat, details::is_construct::nat>
     : integral_constant<bool, __is_trivially_constructible(_Tp)>
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp, details::is_construct::nat>
     : integral_constant<bool, __is_trivially_constructible(_Tp, _Tp)>
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, const _Tp&, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, const _Tp&, details::is_construct::nat>
     : integral_constant<bool, __is_trivially_constructible(_Tp, const _Tp&)>
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp&, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp&, details::is_construct::nat>
     : integral_constant<bool, __is_trivially_constructible(_Tp, _Tp&)>
 {
 };
@@ -3748,25 +3890,25 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp&, __is_const
 #else // !__WI_HAS_FEATURE_IS_TRIVIALLY_CONSTRUCTIBLE
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, __is_construct::__nat, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, details::is_construct::nat, details::is_construct::nat>
     : integral_constant<bool, is_scalar<_Tp>::value>
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp, details::is_construct::nat>
     : integral_constant<bool, is_scalar<_Tp>::value>
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, const _Tp&, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, const _Tp&, details::is_construct::nat>
     : integral_constant<bool, is_scalar<_Tp>::value>
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp&, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_constructible<_Tp, _Tp&, details::is_construct::nat>
     : integral_constant<bool, is_scalar<_Tp>::value>
 {
 };
@@ -3912,13 +4054,17 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_destructible
 
 #else
 
-template <class _Tp>
-struct __libcpp_trivial_destructor : public integral_constant<bool, is_scalar<_Tp>::value || is_reference<_Tp>::value>
+namespace details
 {
-};
+    template <class _Tp>
+    struct libcpp_trivial_destructor : public integral_constant<bool, is_scalar<_Tp>::value || is_reference<_Tp>::value>
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_destructible : public __libcpp_trivial_destructor<typename remove_all_extents<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_trivially_destructible
+    : public details::libcpp_trivial_destructor<typename remove_all_extents<_Tp>::type>
 {
 };
 
@@ -3949,40 +4095,43 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_trivially_destructible_v = 
 
 #if !defined(__WI_LIBCPP_HAS_NO_NOEXCEPT) || (__WI_GNUC_VER >= 407 && __cplusplus >= 201103L)
 
-template <bool, bool, class _Tp, class... _Args>
-struct __libcpp_is_nothrow_constructible;
-
-template <class _Tp, class... _Args>
-struct __libcpp_is_nothrow_constructible</*is constructible*/ true, /*is reference*/ false, _Tp, _Args...>
-    : public integral_constant<bool, noexcept(_Tp(declval<_Args>()...))>
+namespace details
 {
-};
+    template <bool, bool, class _Tp, class... _Args>
+    struct libcpp_is_nothrow_constructible;
 
-template <class _Tp>
-void __implicit_conversion_to(_Tp) noexcept
-{
-}
+    template <class _Tp, class... _Args>
+    struct libcpp_is_nothrow_constructible</*is constructible*/ true, /*is reference*/ false, _Tp, _Args...>
+        : public integral_constant<bool, noexcept(_Tp(declval<_Args>()...))>
+    {
+    };
 
-template <class _Tp, class _Arg>
-struct __libcpp_is_nothrow_constructible</*is constructible*/ true, /*is reference*/ true, _Tp, _Arg>
-    : public integral_constant<bool, noexcept(__implicit_conversion_to<_Tp>(declval<_Arg>()))>
-{
-};
+    template <class _Tp>
+    void implicit_conversion_to(_Tp) noexcept
+    {
+    }
 
-template <class _Tp, bool _IsReference, class... _Args>
-struct __libcpp_is_nothrow_constructible</*is constructible*/ false, _IsReference, _Tp, _Args...> : public false_type
-{
-};
+    template <class _Tp, class _Arg>
+    struct libcpp_is_nothrow_constructible</*is constructible*/ true, /*is reference*/ true, _Tp, _Arg>
+        : public integral_constant<bool, noexcept(details::implicit_conversion_to<_Tp>(declval<_Arg>()))>
+    {
+    };
+
+    template <class _Tp, bool _IsReference, class... _Args>
+    struct libcpp_is_nothrow_constructible</*is constructible*/ false, _IsReference, _Tp, _Args...> : public false_type
+    {
+    };
+} // namespace details
 
 template <class _Tp, class... _Args>
 struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible
-    : __libcpp_is_nothrow_constructible<is_constructible<_Tp, _Args...>::value, is_reference<_Tp>::value, _Tp, _Args...>
+    : details::libcpp_is_nothrow_constructible<is_constructible<_Tp, _Args...>::value, is_reference<_Tp>::value, _Tp, _Args...>
 {
 };
 
 template <class _Tp, size_t _Ns>
 struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp[_Ns]>
-    : __libcpp_is_nothrow_constructible<is_constructible<_Tp>::value, is_reference<_Tp>::value, _Tp>
+    : details::libcpp_is_nothrow_constructible<is_constructible<_Tp>::value, is_reference<_Tp>::value, _Tp>
 {
 };
 
@@ -4041,13 +4190,13 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, _Tp&>
 
 #else // __WI_LIBCPP_HAS_NO_VARIADICS
 
-template <class _Tp, class _A0 = __is_construct::__nat, class _A1 = __is_construct::__nat>
+template <class _Tp, class _A0 = details::is_construct::nat, class _A1 = details::is_construct::nat>
 struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible : false_type
 {
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, __is_construct::__nat, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, details::is_construct::nat, details::is_construct::nat>
 #if __WI_HAS_FEATURE_HAS_NOTHROW_CONSTRUCTOR
     : integral_constant<bool, __has_nothrow_constructor(_Tp)>
 #else
@@ -4057,7 +4206,7 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, __is_construct::__
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, _Tp, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, _Tp, details::is_construct::nat>
 #if __WI_HAS_FEATURE_HAS_NOTHROW_COPY
     : integral_constant<bool, __has_nothrow_copy(_Tp)>
 #else
@@ -4067,7 +4216,7 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, _Tp, __is_construc
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, const _Tp&, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, const _Tp&, details::is_construct::nat>
 #if __WI_HAS_FEATURE_HAS_NOTHROW_COPY
     : integral_constant<bool, __has_nothrow_copy(_Tp)>
 #else
@@ -4077,7 +4226,7 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, const _Tp&, __is_c
 };
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, _Tp&, __is_construct::__nat>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_constructible<_Tp, _Tp&, details::is_construct::nat>
 #if __WI_HAS_FEATURE_HAS_NOTHROW_COPY
     : integral_constant<bool, __has_nothrow_copy(_Tp)>
 #else
@@ -4140,22 +4289,25 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_nothrow_move_constructible_
 
 #if !defined(__WI_LIBCPP_HAS_NO_NOEXCEPT) || (__WI_GNUC_VER >= 407 && __cplusplus >= 201103L)
 
-template <bool, class _Tp, class _Arg>
-struct __libcpp_is_nothrow_assignable;
-
-template <class _Tp, class _Arg>
-struct __libcpp_is_nothrow_assignable<false, _Tp, _Arg> : public false_type
+namespace details
 {
-};
+    template <bool, class _Tp, class _Arg>
+    struct libcpp_is_nothrow_assignable;
 
-template <class _Tp, class _Arg>
-struct __libcpp_is_nothrow_assignable<true, _Tp, _Arg> : public integral_constant<bool, noexcept(declval<_Tp>() = declval<_Arg>())>
-{
-};
+    template <class _Tp, class _Arg>
+    struct libcpp_is_nothrow_assignable<false, _Tp, _Arg> : public false_type
+    {
+    };
+
+    template <class _Tp, class _Arg>
+    struct libcpp_is_nothrow_assignable<true, _Tp, _Arg> : public integral_constant<bool, noexcept(declval<_Tp>() = declval<_Arg>())>
+    {
+    };
+} // namespace details
 
 template <class _Tp, class _Arg>
 struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_assignable
-    : public __libcpp_is_nothrow_assignable<is_assignable<_Tp, _Arg>::value, _Tp, _Arg>
+    : public details::libcpp_is_nothrow_assignable<is_assignable<_Tp, _Arg>::value, _Tp, _Arg>
 {
 };
 
@@ -4260,21 +4412,25 @@ __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_nothrow_move_assignable_v =
 
 #if !defined(__WI_LIBCPP_HAS_NO_NOEXCEPT) || (__WI_GNUC_VER >= 407 && __cplusplus >= 201103L)
 
-template <bool, class _Tp>
-struct __libcpp_is_nothrow_destructible;
-
-template <class _Tp>
-struct __libcpp_is_nothrow_destructible<false, _Tp> : public false_type
+namespace details
 {
-};
+    template <bool, class _Tp>
+    struct libcpp_is_nothrow_destructible;
+
+    template <class _Tp>
+    struct libcpp_is_nothrow_destructible<false, _Tp> : public false_type
+    {
+    };
+
+    template <class _Tp>
+    struct libcpp_is_nothrow_destructible<true, _Tp> : public integral_constant<bool, noexcept(declval<_Tp>().~_Tp())>
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __libcpp_is_nothrow_destructible<true, _Tp> : public integral_constant<bool, noexcept(declval<_Tp>().~_Tp())>
-{
-};
-
-template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_destructible : public __libcpp_is_nothrow_destructible<is_destructible<_Tp>::value, _Tp>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_destructible
+    : public details::libcpp_is_nothrow_destructible<is_destructible<_Tp>::value, _Tp>
 {
 };
 
@@ -4299,13 +4455,17 @@ struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_destructible<_Tp&&> : public true_typ
 
 #else
 
-template <class _Tp>
-struct __libcpp_nothrow_destructor : public integral_constant<bool, is_scalar<_Tp>::value || is_reference<_Tp>::value>
+namespace details
 {
-};
+    template <class _Tp>
+    struct libcpp_nothrow_destructor : public integral_constant<bool, is_scalar<_Tp>::value || is_reference<_Tp>::value>
+    {
+    };
+} // namespace details
 
 template <class _Tp>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_destructible : public __libcpp_nothrow_destructor<typename remove_all_extents<_Tp>::type>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_destructible
+    : public details::libcpp_nothrow_destructor<typename remove_all_extents<_Tp>::type>
 {
 };
 
@@ -4418,48 +4578,53 @@ template <class _Tp>
 __WI_LIBCPP_INLINE_VAR __WI_LIBCPP_CONSTEXPR bool is_trivial_v = is_trivial<_Tp>::value;
 #endif
 
-template <class _Tp>
-struct __is_reference_wrapper_impl : public false_type
+namespace details
 {
-};
-template <class _Tp>
-struct __is_reference_wrapper_impl<reference_wrapper<_Tp>> : public true_type
-{
-};
-template <class _Tp>
-struct __is_reference_wrapper : public __is_reference_wrapper_impl<typename remove_cv<_Tp>::type>
-{
-};
+    template <class _Tp>
+    struct is_reference_wrapper_impl : public false_type
+    {
+    };
+    template <class _Tp>
+    struct is_reference_wrapper_impl<reference_wrapper<_Tp>> : public true_type
+    {
+    };
+    template <class _Tp>
+    struct is_reference_wrapper : public is_reference_wrapper_impl<typename remove_cv<_Tp>::type>
+    {
+    };
+} // namespace details
 
 #ifndef __WI_LIBCPP_CXX03_LANG
 
-template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename __member_pointer_class_type<_DecayFp>::type>
-using __enable_if_bullet1 =
-    typename enable_if<is_member_function_pointer<_DecayFp>::value && is_base_of<_ClassT, _DecayA0>::value>::type;
+namespace details
+{
+    template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename member_pointer_class_type<_DecayFp>::type>
+    using enable_if_bullet1 =
+        typename enable_if<is_member_function_pointer<_DecayFp>::value && is_base_of<_ClassT, _DecayA0>::value>::type;
 
-template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type>
-using __enable_if_bullet2 =
-    typename enable_if<is_member_function_pointer<_DecayFp>::value && __is_reference_wrapper<_DecayA0>::value>::type;
+    template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type>
+    using enable_if_bullet2 =
+        typename enable_if<is_member_function_pointer<_DecayFp>::value && is_reference_wrapper<_DecayA0>::value>::type;
 
-template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename __member_pointer_class_type<_DecayFp>::type>
-using __enable_if_bullet3 =
-    typename enable_if<is_member_function_pointer<_DecayFp>::value && !is_base_of<_ClassT, _DecayA0>::value && !__is_reference_wrapper<_DecayA0>::value>::type;
+    template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename member_pointer_class_type<_DecayFp>::type>
+    using enable_if_bullet3 =
+        typename enable_if<is_member_function_pointer<_DecayFp>::value && !is_base_of<_ClassT, _DecayA0>::value && !is_reference_wrapper<_DecayA0>::value>::type;
 
-template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename __member_pointer_class_type<_DecayFp>::type>
-using __enable_if_bullet4 =
-    typename enable_if<is_member_object_pointer<_DecayFp>::value && is_base_of<_ClassT, _DecayA0>::value>::type;
+    template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename member_pointer_class_type<_DecayFp>::type>
+    using enable_if_bullet4 =
+        typename enable_if<is_member_object_pointer<_DecayFp>::value && is_base_of<_ClassT, _DecayA0>::value>::type;
 
-template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type>
-using __enable_if_bullet5 =
-    typename enable_if<is_member_object_pointer<_DecayFp>::value && __is_reference_wrapper<_DecayA0>::value>::type;
+    template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type>
+    using enable_if_bullet5 =
+        typename enable_if<is_member_object_pointer<_DecayFp>::value && is_reference_wrapper<_DecayA0>::value>::type;
 
-template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename __member_pointer_class_type<_DecayFp>::type>
-using __enable_if_bullet6 =
-    typename enable_if<is_member_object_pointer<_DecayFp>::value && !is_base_of<_ClassT, _DecayA0>::value && !__is_reference_wrapper<_DecayA0>::value>::type;
+    template <class _Fp, class _A0, class _DecayFp = typename decay<_Fp>::type, class _DecayA0 = typename decay<_A0>::type, class _ClassT = typename member_pointer_class_type<_DecayFp>::type>
+    using enable_if_bullet6 =
+        typename enable_if<is_member_object_pointer<_DecayFp>::value && !is_base_of<_ClassT, _DecayA0>::value && !is_reference_wrapper<_DecayA0>::value>::type;
 
-// __invoke forward declarations
+    // invoke_impl forward declarations
 
-// fall back - none of the bullets
+    // fall back - none of the bullets
 
 #define __WI_LIBCPP_INVOKE_RETURN(...) \
     __WI_NOEXCEPT_(__WI_NOEXCEPT_(__VA_ARGS__))->decltype(__VA_ARGS__) \
@@ -4467,132 +4632,134 @@ using __enable_if_bullet6 =
         return __VA_ARGS__; \
     }
 
-template <class... _Args>
-auto __invoke(__any, _Args&&... __args) -> __nat;
+    template <class... _Args>
+    auto invoke_impl(any, _Args&&... __args) -> nat;
 
-template <class... _Args>
-auto __invoke_constexpr(__any, _Args&&... __args) -> __nat;
+    template <class... _Args>
+    auto invoke_constexpr(any, _Args&&... __args) -> nat;
 
-// bullets 1, 2 and 3
+    // bullets 1, 2 and 3
 
-template <class _Fp, class _A0, class... _Args, class = __enable_if_bullet1<_Fp, _A0>>
-inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _A0&& __a0, _Args&&... __args)
-    __WI_LIBCPP_INVOKE_RETURN((wistd::forward<_A0>(__a0).*__f)(wistd::forward<_Args>(__args)...))
+    template <class _Fp, class _A0, class... _Args, class = enable_if_bullet1<_Fp, _A0>>
+    inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _A0&& __a0, _Args&&... __args)
+        __WI_LIBCPP_INVOKE_RETURN((wistd::forward<_A0>(__a0).*__f)(wistd::forward<_Args>(__args)...))
 
-        template <class _Fp, class _A0, class... _Args, class = __enable_if_bullet1<_Fp, _A0>>
-        inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR auto __invoke_constexpr(_Fp&& __f, _A0&& __a0, _Args&&... __args)
-            __WI_LIBCPP_INVOKE_RETURN((wistd::forward<_A0>(__a0).*__f)(wistd::forward<_Args>(__args)...))
+            template <class _Fp, class _A0, class... _Args, class = enable_if_bullet1<_Fp, _A0>>
+            inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR auto invoke_constexpr(_Fp&& __f, _A0&& __a0, _Args&&... __args)
+                __WI_LIBCPP_INVOKE_RETURN((wistd::forward<_A0>(__a0).*__f)(wistd::forward<_Args>(__args)...))
 
-                template <class _Fp, class _A0, class... _Args, class = __enable_if_bullet2<_Fp, _A0>>
-                inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _A0&& __a0, _Args&&... __args)
-                    __WI_LIBCPP_INVOKE_RETURN((__a0.get().*__f)(wistd::forward<_Args>(__args)...))
+                    template <class _Fp, class _A0, class... _Args, class = enable_if_bullet2<_Fp, _A0>>
+                    inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _A0&& __a0, _Args&&... __args)
+                        __WI_LIBCPP_INVOKE_RETURN((__a0.get().*__f)(wistd::forward<_Args>(__args)...))
 
-                        template <class _Fp, class _A0, class... _Args, class = __enable_if_bullet2<_Fp, _A0>>
+                            template <class _Fp, class _A0, class... _Args, class = enable_if_bullet2<_Fp, _A0>>
+                            inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
+        auto invoke_constexpr(_Fp&& __f, _A0&& __a0, _Args&&... __args)
+            __WI_LIBCPP_INVOKE_RETURN((__a0.get().*__f)(wistd::forward<_Args>(__args)...))
+
+                template <class _Fp, class _A0, class... _Args, class = enable_if_bullet3<_Fp, _A0>>
+                inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _A0&& __a0, _Args&&... __args)
+                    __WI_LIBCPP_INVOKE_RETURN(((*wistd::forward<_A0>(__a0)).*__f)(wistd::forward<_Args>(__args)...))
+
+                        template <class _Fp, class _A0, class... _Args, class = enable_if_bullet3<_Fp, _A0>>
                         inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
-    auto __invoke_constexpr(_Fp&& __f, _A0&& __a0, _Args&&... __args)
-        __WI_LIBCPP_INVOKE_RETURN((__a0.get().*__f)(wistd::forward<_Args>(__args)...))
+        auto invoke_constexpr(_Fp&& __f, _A0&& __a0, _Args&&... __args)
+            __WI_LIBCPP_INVOKE_RETURN(((*wistd::forward<_A0>(__a0)).*__f)(wistd::forward<_Args>(__args)...))
 
-            template <class _Fp, class _A0, class... _Args, class = __enable_if_bullet3<_Fp, _A0>>
-            inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _A0&& __a0, _Args&&... __args)
-                __WI_LIBCPP_INVOKE_RETURN(((*wistd::forward<_A0>(__a0)).*__f)(wistd::forward<_Args>(__args)...))
+        // bullets 4, 5 and 6
 
-                    template <class _Fp, class _A0, class... _Args, class = __enable_if_bullet3<_Fp, _A0>>
-                    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
-    auto __invoke_constexpr(_Fp&& __f, _A0&& __a0, _Args&&... __args)
-        __WI_LIBCPP_INVOKE_RETURN(((*wistd::forward<_A0>(__a0)).*__f)(wistd::forward<_Args>(__args)...))
+        template <class _Fp, class _A0, class = enable_if_bullet4<_Fp, _A0>>
+        inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _A0&& __a0)
+            __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_A0>(__a0).*__f)
 
-    // bullets 4, 5 and 6
+                template <class _Fp, class _A0, class = enable_if_bullet4<_Fp, _A0>>
+                inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
+        auto invoke_constexpr(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_A0>(__a0).*__f)
 
-    template <class _Fp, class _A0, class = __enable_if_bullet4<_Fp, _A0>>
-    inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_A0>(__a0).*__f)
+            template <class _Fp, class _A0, class = enable_if_bullet5<_Fp, _A0>>
+            inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(__a0.get().*__f)
 
-        template <class _Fp, class _A0, class = __enable_if_bullet4<_Fp, _A0>>
-        inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
-    auto __invoke_constexpr(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_A0>(__a0).*__f)
+                template <class _Fp, class _A0, class = enable_if_bullet5<_Fp, _A0>>
+                inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
+        auto invoke_constexpr(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(__a0.get().*__f)
 
-        template <class _Fp, class _A0, class = __enable_if_bullet5<_Fp, _A0>>
-        inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(__a0.get().*__f)
+            template <class _Fp, class _A0, class = enable_if_bullet6<_Fp, _A0>>
+            inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _A0&& __a0)
+                __WI_LIBCPP_INVOKE_RETURN((*wistd::forward<_A0>(__a0)).*__f)
 
-            template <class _Fp, class _A0, class = __enable_if_bullet5<_Fp, _A0>>
-            inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR
-    auto __invoke_constexpr(_Fp&& __f, _A0&& __a0) __WI_LIBCPP_INVOKE_RETURN(__a0.get().*__f)
+                    template <class _Fp, class _A0, class = enable_if_bullet6<_Fp, _A0>>
+                    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR auto invoke_constexpr(_Fp&& __f, _A0&& __a0)
+                        __WI_LIBCPP_INVOKE_RETURN((*wistd::forward<_A0>(__a0)).*__f)
 
-        template <class _Fp, class _A0, class = __enable_if_bullet6<_Fp, _A0>>
-        inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _A0&& __a0)
-            __WI_LIBCPP_INVOKE_RETURN((*wistd::forward<_A0>(__a0)).*__f)
+        // bullet 7
 
-                template <class _Fp, class _A0, class = __enable_if_bullet6<_Fp, _A0>>
-                inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR auto __invoke_constexpr(_Fp&& __f, _A0&& __a0)
-                    __WI_LIBCPP_INVOKE_RETURN((*wistd::forward<_A0>(__a0)).*__f)
+        template <class _Fp, class... _Args>
+        inline __WI_LIBCPP_INLINE_VISIBILITY auto invoke_impl(_Fp&& __f, _Args&&... __args)
+            __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_Fp>(__f)(wistd::forward<_Args>(__args)...))
 
-    // bullet 7
-
-    template <class _Fp, class... _Args>
-    inline __WI_LIBCPP_INLINE_VISIBILITY auto __invoke(_Fp&& __f, _Args&&... __args)
-        __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_Fp>(__f)(wistd::forward<_Args>(__args)...))
-
-            template <class _Fp, class... _Args>
-            inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR auto __invoke_constexpr(_Fp&& __f, _Args&&... __args)
-                __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_Fp>(__f)(wistd::forward<_Args>(__args)...))
+                template <class _Fp, class... _Args>
+                inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR auto invoke_constexpr(_Fp&& __f, _Args&&... __args)
+                    __WI_LIBCPP_INVOKE_RETURN(wistd::forward<_Fp>(__f)(wistd::forward<_Args>(__args)...))
 
 #undef __WI_LIBCPP_INVOKE_RETURN
 
-    // __invokable
+        // invokable
+
+        template <class _Ret, class _Fp, class... _Args>
+        struct invokable_r
+    {
+        // FIXME: Check that _Ret, _Fp, and _Args... are all complete types, cv void,
+        // or incomplete array types as required by the standard.
+        using _Result = decltype(details::invoke_impl(declval<_Fp>(), declval<_Args>()...));
+
+        using type =
+            typename conditional<!is_same<_Result, nat>::value, typename conditional<is_void<_Ret>::value, true_type, is_convertible<_Result, _Ret>>::type, false_type>::type;
+        static const bool value = type::value;
+    };
+
+    template <class _Fp, class... _Args>
+    using invokable = invokable_r<void, _Fp, _Args...>;
+
+    template <bool _IsInvokable, bool _IsCVVoid, class _Ret, class _Fp, class... _Args>
+    struct nothrow_invokable_r_imp
+    {
+        static const bool value = false;
+    };
 
     template <class _Ret, class _Fp, class... _Args>
-    struct __invokable_r
-{
-    // FIXME: Check that _Ret, _Fp, and _Args... are all complete types, cv void,
-    // or incomplete array types as required by the standard.
-    using _Result = decltype(__invoke(declval<_Fp>(), declval<_Args>()...));
+    struct nothrow_invokable_r_imp<true, false, _Ret, _Fp, _Args...>
+    {
+        typedef nothrow_invokable_r_imp _ThisT;
 
-    using type =
-        typename conditional<!is_same<_Result, __nat>::value, typename conditional<is_void<_Ret>::value, true_type, is_convertible<_Result, _Ret>>::type, false_type>::type;
-    static const bool value = type::value;
-};
+        template <class _Tp>
+        static void __test_noexcept(_Tp) noexcept;
 
-template <class _Fp, class... _Args>
-using __invokable = __invokable_r<void, _Fp, _Args...>;
+        static const bool value = noexcept(_ThisT::__test_noexcept<_Ret>(details::invoke_impl(declval<_Fp>(), declval<_Args>()...)));
+    };
 
-template <bool _IsInvokable, bool _IsCVVoid, class _Ret, class _Fp, class... _Args>
-struct __nothrow_invokable_r_imp
-{
-    static const bool value = false;
-};
+    template <class _Ret, class _Fp, class... _Args>
+    struct nothrow_invokable_r_imp<true, true, _Ret, _Fp, _Args...>
+    {
+        static const bool value = noexcept(details::invoke_impl(declval<_Fp>(), declval<_Args>()...));
+    };
 
-template <class _Ret, class _Fp, class... _Args>
-struct __nothrow_invokable_r_imp<true, false, _Ret, _Fp, _Args...>
-{
-    typedef __nothrow_invokable_r_imp _ThisT;
+    template <class _Ret, class _Fp, class... _Args>
+    using nothrow_invokable_r =
+        nothrow_invokable_r_imp<invokable_r<_Ret, _Fp, _Args...>::value, is_void<_Ret>::value, _Ret, _Fp, _Args...>;
 
-    template <class _Tp>
-    static void __test_noexcept(_Tp) noexcept;
+    template <class _Fp, class... _Args>
+    using nothrow_invokable = nothrow_invokable_r_imp<invokable<_Fp, _Args...>::value, true, void, _Fp, _Args...>;
 
-    static const bool value = noexcept(_ThisT::__test_noexcept<_Ret>(__invoke(declval<_Fp>(), declval<_Args>()...)));
-};
-
-template <class _Ret, class _Fp, class... _Args>
-struct __nothrow_invokable_r_imp<true, true, _Ret, _Fp, _Args...>
-{
-    static const bool value = noexcept(__invoke(declval<_Fp>(), declval<_Args>()...));
-};
-
-template <class _Ret, class _Fp, class... _Args>
-using __nothrow_invokable_r =
-    __nothrow_invokable_r_imp<__invokable_r<_Ret, _Fp, _Args...>::value, is_void<_Ret>::value, _Ret, _Fp, _Args...>;
-
-template <class _Fp, class... _Args>
-using __nothrow_invokable = __nothrow_invokable_r_imp<__invokable<_Fp, _Args...>::value, true, void, _Fp, _Args...>;
-
-template <class _Fp, class... _Args>
-struct __invoke_of : public enable_if<__invokable<_Fp, _Args...>::value, typename __invokable_r<void, _Fp, _Args...>::_Result>
-{
-};
+    template <class _Fp, class... _Args>
+    struct invoke_of : public enable_if<invokable<_Fp, _Args...>::value, typename invokable_r<void, _Fp, _Args...>::_Result>
+    {
+    };
+} // namespace details
 
 // result_of
 
 template <class _Fp, class... _Args>
-class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fp(_Args...)> : public __invoke_of<_Fp, _Args...>
+class __WI_LIBCPP_TEMPLATE_VIS result_of<_Fp(_Args...)> : public details::invoke_of<_Fp, _Args...>
 {
 };
 
@@ -4606,7 +4773,7 @@ using result_of_t = typename result_of<_Tp>::type;
 // invoke_result
 
 template <class _Fn, class... _Args>
-struct __WI_LIBCPP_TEMPLATE_VIS invoke_result : __invoke_of<_Fn, _Args...>
+struct __WI_LIBCPP_TEMPLATE_VIS invoke_result : details::invoke_of<_Fn, _Args...>
 {
 };
 
@@ -4616,12 +4783,12 @@ using invoke_result_t = typename invoke_result<_Fn, _Args...>::type;
 // is_invocable
 
 template <class _Fn, class... _Args>
-struct __WI_LIBCPP_TEMPLATE_VIS is_invocable : integral_constant<bool, __invokable<_Fn, _Args...>::value>
+struct __WI_LIBCPP_TEMPLATE_VIS is_invocable : integral_constant<bool, details::invokable<_Fn, _Args...>::value>
 {
 };
 
 template <class _Ret, class _Fn, class... _Args>
-struct __WI_LIBCPP_TEMPLATE_VIS is_invocable_r : integral_constant<bool, __invokable_r<_Ret, _Fn, _Args...>::value>
+struct __WI_LIBCPP_TEMPLATE_VIS is_invocable_r : integral_constant<bool, details::invokable_r<_Ret, _Fn, _Args...>::value>
 {
 };
 
@@ -4634,12 +4801,13 @@ __WI_LIBCPP_INLINE_VAR constexpr bool is_invocable_r_v = is_invocable_r<_Ret, _F
 // is_nothrow_invocable
 
 template <class _Fn, class... _Args>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_invocable : integral_constant<bool, __nothrow_invokable<_Fn, _Args...>::value>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_invocable : integral_constant<bool, details::nothrow_invokable<_Fn, _Args...>::value>
 {
 };
 
 template <class _Ret, class _Fn, class... _Args>
-struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_invocable_r : integral_constant<bool, __nothrow_invokable_r<_Ret, _Fn, _Args...>::value>
+struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_invocable_r
+    : integral_constant<bool, details::nothrow_invokable_r<_Ret, _Fn, _Args...>::value>
 {
 };
 
@@ -4653,10 +4821,13 @@ __WI_LIBCPP_INLINE_VAR constexpr bool is_nothrow_invocable_r_v = is_nothrow_invo
 
 #endif // !defined(__WI_LIBCPP_CXX03_LANG)
 
-template <class _Tp>
-struct __is_swappable;
-template <class _Tp>
-struct __is_nothrow_swappable;
+namespace details
+{
+    template <class _Tp>
+    struct is_swappable_impl;
+    template <class _Tp>
+    struct is_nothrow_swappable_impl;
+} // namespace details
 
 template <class _Tp>
 inline __WI_LIBCPP_INLINE_VISIBILITY
@@ -4681,8 +4852,8 @@ inline __WI_LIBCPP_INLINE_VISIBILITY _ForwardIterator2 swap_ranges_wil(_ForwardI
 }
 
 template <class _Tp, size_t _Np>
-inline __WI_LIBCPP_INLINE_VISIBILITY typename enable_if<__is_swappable<_Tp>::value>::type swap_wil(_Tp (&__a)[_Np], _Tp (&__b)[_Np])
-    __WI_NOEXCEPT_(__is_nothrow_swappable<_Tp>::value)
+inline __WI_LIBCPP_INLINE_VISIBILITY typename enable_if<details::is_swappable_impl<_Tp>::value>::type swap_wil(
+    _Tp (&__a)[_Np], _Tp (&__b)[_Np]) __WI_NOEXCEPT_(details::is_nothrow_swappable_impl<_Tp>::value)
 {
     wistd::swap_ranges_wil(__a, __a + _Np, __b);
 }
@@ -4695,34 +4866,34 @@ inline __WI_LIBCPP_INLINE_VISIBILITY void iter_swap_wil(_ForwardIterator1 __a, _
     swap_wil(*__a, *__b);
 }
 
-// __swappable
+// swappable_with
 
-namespace __detail
+namespace details
 {
     // ALL generic swap overloads MUST already have a declaration available at this point.
 
     template <class _Tp, class _Up = _Tp, bool _NotVoid = !is_void<_Tp>::value && !is_void<_Up>::value>
-    struct __swappable_with
+    struct swappable_with
     {
         template <class _LHS, class _RHS>
         static decltype(swap_wil(declval<_LHS>(), declval<_RHS>())) __test_swap(int);
         template <class, class>
-        static __nat __test_swap(long);
+        static nat __test_swap(long);
 
         // Extra parens are needed for the C++03 definition of decltype.
         typedef decltype((__test_swap<_Tp, _Up>(0))) __swap1;
         typedef decltype((__test_swap<_Up, _Tp>(0))) __swap2;
 
-        static const bool value = !is_same<__swap1, __nat>::value && !is_same<__swap2, __nat>::value;
+        static const bool value = !is_same<__swap1, nat>::value && !is_same<__swap2, nat>::value;
     };
 
     template <class _Tp, class _Up>
-    struct __swappable_with<_Tp, _Up, false> : false_type
+    struct swappable_with<_Tp, _Up, false> : false_type
     {
     };
 
-    template <class _Tp, class _Up = _Tp, bool _Swappable = __swappable_with<_Tp, _Up>::value>
-    struct __nothrow_swappable_with
+    template <class _Tp, class _Up = _Tp, bool _Swappable = swappable_with<_Tp, _Up>::value>
+    struct nothrow_swappable_with
     {
         static const bool value =
 #ifndef __WI_LIBCPP_HAS_NO_NOEXCEPT
@@ -4733,44 +4904,46 @@ namespace __detail
     };
 
     template <class _Tp, class _Up>
-    struct __nothrow_swappable_with<_Tp, _Up, false> : false_type
+    struct nothrow_swappable_with<_Tp, _Up, false> : false_type
     {
     };
 
-} // namespace __detail
+    template <class _Tp>
+    struct is_swappable_impl : public integral_constant<bool, swappable_with<_Tp&>::value>
+    {
+    };
 
-template <class _Tp>
-struct __is_swappable : public integral_constant<bool, __detail::__swappable_with<_Tp&>::value>
-{
-};
-
-template <class _Tp>
-struct __is_nothrow_swappable : public integral_constant<bool, __detail::__nothrow_swappable_with<_Tp&>::value>
-{
-};
+    template <class _Tp>
+    struct is_nothrow_swappable_impl : public integral_constant<bool, nothrow_swappable_with<_Tp&>::value>
+    {
+    };
+} // namespace details
 
 #if __WI_LIBCPP_STD_VER > 14
 
 template <class _Tp, class _Up>
-struct __WI_LIBCPP_TEMPLATE_VIS is_swappable_with : public integral_constant<bool, __detail::__swappable_with<_Tp, _Up>::value>
+struct __WI_LIBCPP_TEMPLATE_VIS is_swappable_with : public integral_constant<bool, details::swappable_with<_Tp, _Up>::value>
 {
 };
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_swappable
-    : public conditional<__is_referenceable<_Tp>::value, is_swappable_with<typename add_lvalue_reference<_Tp>::type, typename add_lvalue_reference<_Tp>::type>, false_type>::type
+    : public conditional<details::is_referenceable<_Tp>::value, is_swappable_with<typename add_lvalue_reference<_Tp>::type, typename add_lvalue_reference<_Tp>::type>, false_type>::type
 {
 };
 
 template <class _Tp, class _Up>
 struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_swappable_with
-    : public integral_constant<bool, __detail::__nothrow_swappable_with<_Tp, _Up>::value>
+    : public integral_constant<bool, details::nothrow_swappable_with<_Tp, _Up>::value>
 {
 };
 
 template <class _Tp>
 struct __WI_LIBCPP_TEMPLATE_VIS is_nothrow_swappable
-    : public conditional<__is_referenceable<_Tp>::value, is_nothrow_swappable_with<typename add_lvalue_reference<_Tp>::type, typename add_lvalue_reference<_Tp>::type>, false_type>::type
+    : public conditional<
+          details::is_referenceable<_Tp>::value,
+          is_nothrow_swappable_with<typename add_lvalue_reference<_Tp>::type, typename add_lvalue_reference<_Tp>::type>,
+          false_type>::type
 {
 };
 
@@ -4815,101 +4988,108 @@ struct underlying_type
 
 #endif // __WI_LIBCPP_UNDERLYING_TYPE
 
-template <class _Tp, bool = is_enum<_Tp>::value>
-struct __sfinae_underlying_type
+namespace details
 {
-    typedef typename underlying_type<_Tp>::type type;
-    typedef decltype(((type)1) + 0) __promoted_type;
-};
+    template <class _Tp, bool = is_enum<_Tp>::value>
+    struct sfinae_underlying_type
+    {
+        typedef typename underlying_type<_Tp>::type type;
+        typedef decltype(((type)1) + 0) __promoted_type;
+    };
 
-template <class _Tp>
-struct __sfinae_underlying_type<_Tp, false>
-{
-};
+    template <class _Tp>
+    struct sfinae_underlying_type<_Tp, false>
+    {
+    };
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR int __convert_to_integral(int __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR int convert_to_integral(int __val)
+    {
+        return __val;
+    }
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR unsigned __convert_to_integral(unsigned __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR unsigned convert_to_integral(unsigned __val)
+    {
+        return __val;
+    }
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR long __convert_to_integral(long __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR long convert_to_integral(long __val)
+    {
+        return __val;
+    }
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR unsigned long __convert_to_integral(unsigned long __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR unsigned long convert_to_integral(unsigned long __val)
+    {
+        return __val;
+    }
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR long long __convert_to_integral(long long __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR long long convert_to_integral(long long __val)
+    {
+        return __val;
+    }
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR unsigned long long __convert_to_integral(unsigned long long __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR unsigned long long convert_to_integral(unsigned long long __val)
+    {
+        return __val;
+    }
 
-template <typename _Fp>
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR typename enable_if<is_floating_point<_Fp>::value, long long>::type __convert_to_integral(_Fp __val)
-{
-    return __val;
-}
+    template <typename _Fp>
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR typename enable_if<is_floating_point<_Fp>::value, long long>::type convert_to_integral(
+        _Fp __val)
+    {
+        return __val;
+    }
 
 #ifndef __WI_LIBCPP_HAS_NO_INT128
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR __int128_t __convert_to_integral(__int128_t __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR __int128_t convert_to_integral(__int128_t __val)
+    {
+        return __val;
+    }
 
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR __uint128_t __convert_to_integral(__uint128_t __val)
-{
-    return __val;
-}
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR __uint128_t convert_to_integral(__uint128_t __val)
+    {
+        return __val;
+    }
 #endif
 
-template <class _Tp>
-inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR typename __sfinae_underlying_type<_Tp>::__promoted_type __convert_to_integral(_Tp __val)
-{
-    return __val;
-}
+    template <class _Tp>
+    inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR typename sfinae_underlying_type<_Tp>::__promoted_type convert_to_integral(_Tp __val)
+    {
+        return __val;
+    }
+} // namespace details
 
 #ifndef __WI_LIBCPP_CXX03_LANG
 
-template <class _Tp>
-struct __has_operator_addressof_member_imp
+namespace details
 {
-    template <class _Up>
-    static auto __test(int) -> typename __select_2nd<decltype(declval<_Up>().operator&()), true_type>::type;
-    template <class>
-    static auto __test(long) -> false_type;
+    template <class _Tp>
+    struct has_operator_addressof_member_imp
+    {
+        template <class _Up>
+        static auto __test(int) -> typename select_2nd<decltype(declval<_Up>().operator&()), true_type>::type;
+        template <class>
+        static auto __test(long) -> false_type;
 
-    static const bool value = decltype(__test<_Tp>(0))::value;
-};
+        static const bool value = decltype(__test<_Tp>(0))::value;
+    };
 
-template <class _Tp>
-struct __has_operator_addressof_free_imp
-{
-    template <class _Up>
-    static auto __test(int) -> typename __select_2nd<decltype(operator&(declval<_Up>())), true_type>::type;
-    template <class>
-    static auto __test(long) -> false_type;
+    template <class _Tp>
+    struct has_operator_addressof_free_imp
+    {
+        template <class _Up>
+        static auto __test(int) -> typename select_2nd<decltype(operator&(declval<_Up>())), true_type>::type;
+        template <class>
+        static auto __test(long) -> false_type;
 
-    static const bool value = decltype(__test<_Tp>(0))::value;
-};
+        static const bool value = decltype(__test<_Tp>(0))::value;
+    };
 
-template <class _Tp>
-struct __has_operator_addressof
-    : public integral_constant<bool, __has_operator_addressof_member_imp<_Tp>::value || __has_operator_addressof_free_imp<_Tp>::value>
-{
-};
+    template <class _Tp>
+    struct has_operator_addressof
+        : public integral_constant<bool, has_operator_addressof_member_imp<_Tp>::value || has_operator_addressof_free_imp<_Tp>::value>
+    {
+    };
+} // namespace details
 
 #endif // __WI_LIBCPP_CXX03_LANG
 
@@ -4920,21 +5100,21 @@ using void_t = void;
 
 #ifndef __WI_LIBCPP_HAS_NO_VARIADICS
 template <class... _Args>
-struct conjunction : __and_<_Args...>
+struct conjunction : details::and_<_Args...>
 {
 };
 template <class... _Args>
 __WI_LIBCPP_INLINE_VAR constexpr bool conjunction_v = conjunction<_Args...>::value;
 
 template <class... _Args>
-struct disjunction : __or_<_Args...>
+struct disjunction : details::or_<_Args...>
 {
 };
 template <class... _Args>
 __WI_LIBCPP_INLINE_VAR constexpr bool disjunction_v = disjunction<_Args...>::value;
 
 template <class _Tp>
-struct negation : __not_<_Tp>
+struct negation : details::not_<_Tp>
 {
 };
 template <class _Tp>
@@ -4944,41 +5124,44 @@ __WI_LIBCPP_INLINE_VAR constexpr bool negation_v = negation<_Tp>::value;
 
 // These traits are used in __tree and __hash_table
 #ifndef __WI_LIBCPP_CXX03_LANG
-struct __extract_key_fail_tag
+namespace details
 {
-};
-struct __extract_key_self_tag
-{
-};
-struct __extract_key_first_tag
-{
-};
+    struct extract_key_fail_tag
+    {
+    };
+    struct extract_key_self_tag
+    {
+    };
+    struct extract_key_first_tag
+    {
+    };
 
-template <class _ValTy, class _Key, class _RawValTy = typename __unconstref<_ValTy>::type>
-struct __can_extract_key : conditional<is_same<_RawValTy, _Key>::value, __extract_key_self_tag, __extract_key_fail_tag>::type
-{
-};
+    template <class _ValTy, class _Key, class _RawValTy = typename unconstref<_ValTy>::type>
+    struct can_extract_key : conditional<is_same<_RawValTy, _Key>::value, extract_key_self_tag, extract_key_fail_tag>::type
+    {
+    };
 
-template <class _Pair, class _Key, class _First, class _Second>
-struct __can_extract_key<_Pair, _Key, pair<_First, _Second>>
-    : conditional<is_same<typename remove_const<_First>::type, _Key>::value, __extract_key_first_tag, __extract_key_fail_tag>::type
-{
-};
+    template <class _Pair, class _Key, class _First, class _Second>
+    struct can_extract_key<_Pair, _Key, pair<_First, _Second>>
+        : conditional<is_same<typename remove_const<_First>::type, _Key>::value, extract_key_first_tag, extract_key_fail_tag>::type
+    {
+    };
 
-// __can_extract_map_key uses true_type/false_type instead of the tags.
-// It returns true if _Key != _ContainerValueTy (the container is a map not a set)
-// and _ValTy == _Key.
-template <class _ValTy, class _Key, class _ContainerValueTy, class _RawValTy = typename __unconstref<_ValTy>::type>
-struct __can_extract_map_key : integral_constant<bool, is_same<_RawValTy, _Key>::value>
-{
-};
+    // can_extract_map_key uses true_type/false_type instead of the tags.
+    // It returns true if _Key != _ContainerValueTy (the container is a map not a set)
+    // and _ValTy == _Key.
+    template <class _ValTy, class _Key, class _ContainerValueTy, class _RawValTy = typename unconstref<_ValTy>::type>
+    struct can_extract_map_key : integral_constant<bool, is_same<_RawValTy, _Key>::value>
+    {
+    };
 
-// This specialization returns __extract_key_fail_tag for non-map containers
-// because _Key == _ContainerValueTy
-template <class _ValTy, class _Key, class _RawValTy>
-struct __can_extract_map_key<_ValTy, _Key, _Key, _RawValTy> : false_type
-{
-};
+    // This specialization returns extract_key_fail_tag for non-map containers
+    // because _Key == _ContainerValueTy
+    template <class _ValTy, class _Key, class _RawValTy>
+    struct can_extract_map_key<_ValTy, _Key, _Key, _RawValTy> : false_type
+    {
+    };
+} // namespace details
 
 #endif
 

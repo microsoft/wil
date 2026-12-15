@@ -510,63 +510,66 @@ using nullptr_t = decltype(nullptr);
 using nullptr_t = decltype(__nullptr);
 #endif
 
-template <class _T1, class _T2 = _T1>
-struct __less
+namespace details
 {
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T1& __x, const _T1& __y) const
+    template <class _T1, class _T2 = _T1>
+    struct less_impl
     {
-        return __x < __y;
-    }
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T1& __x, const _T1& __y) const
+        {
+            return __x < __y;
+        }
 
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T1& __x, const _T2& __y) const
-    {
-        return __x < __y;
-    }
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T1& __x, const _T2& __y) const
+        {
+            return __x < __y;
+        }
 
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T2& __x, const _T1& __y) const
-    {
-        return __x < __y;
-    }
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T2& __x, const _T1& __y) const
+        {
+            return __x < __y;
+        }
 
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T2& __x, const _T2& __y) const
-    {
-        return __x < __y;
-    }
-};
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T2& __x, const _T2& __y) const
+        {
+            return __x < __y;
+        }
+    };
 
-template <class _T1>
-struct __less<_T1, _T1>
-{
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T1& __x, const _T1& __y) const
+    template <class _T1>
+    struct less_impl<_T1, _T1>
     {
-        return __x < __y;
-    }
-};
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T1& __x, const _T1& __y) const
+        {
+            return __x < __y;
+        }
+    };
 
-template <class _T1>
-struct __less<const _T1, _T1>
-{
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T1& __x, const _T1& __y) const
+    template <class _T1>
+    struct less_impl<const _T1, _T1>
     {
-        return __x < __y;
-    }
-};
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T1& __x, const _T1& __y) const
+        {
+            return __x < __y;
+        }
+    };
 
-template <class _T1>
-struct __less<_T1, const _T1>
-{
-    __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
-        const _T1& __x, const _T1& __y) const
+    template <class _T1>
+    struct less_impl<_T1, const _T1>
     {
-        return __x < __y;
-    }
-};
+        __WI_LIBCPP_NODISCARD_ATTRIBUTE __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 bool operator()(
+            const _T1& __x, const _T1& __y) const
+        {
+            return __x < __y;
+        }
+    };
+} // namespace details
 
 // These are added to wistd to enable use of min/max without having to use the windows.h min/max
 // macros that some clients might not have access to. Note: the STL versions of these have debug
@@ -584,7 +587,7 @@ inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 const _Tp
 template <class _Tp>
 inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 const _Tp&(min)(const _Tp& __a, const _Tp& __b)
 {
-    return (min)(__a, __b, __less<_Tp>());
+    return (min)(__a, __b, details::less_impl<_Tp>());
 }
 
 // max
@@ -598,7 +601,7 @@ inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 const _Tp
 template <class _Tp>
 inline __WI_LIBCPP_INLINE_VISIBILITY __WI_LIBCPP_CONSTEXPR_AFTER_CXX11 const _Tp&(max)(const _Tp& __a, const _Tp& __b)
 {
-    return (max)(__a, __b, __less<_Tp>());
+    return (max)(__a, __b, details::less_impl<_Tp>());
 }
 
 template <class _Arg, class _Result>

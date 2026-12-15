@@ -90,7 +90,7 @@ HRESULT invoke_rpc_nothrow(TCall&&... args) WI_NOEXCEPT
     {
         // Note: this helper type can be removed with C++17 enabled via
         // 'if constexpr(wistd::is_same_v<void, result_t>)'
-        using result_t = typename wistd::__invoke_of<TCall...>::type;
+        using result_t = typename wistd::details::invoke_of<TCall...>::type;
         RETURN_IF_FAILED(details::call_adapter<result_t>::call(wistd::forward<TCall>(args)...));
         return S_OK;
     }
@@ -208,7 +208,7 @@ GUID id = wil::invoke_rpc_result(GetKittenId, binding.get());
 template <typename... TCall>
 auto invoke_rpc_result(TCall&&... args)
 {
-    using result_t = typename wistd::__invoke_of<TCall...>::type;
+    using result_t = typename wistd::details::invoke_of<TCall...>::type;
     result_t result{};
     THROW_IF_FAILED(invoke_rpc_result_nothrow(result, wistd::forward<TCall>(args)...));
     return result;
