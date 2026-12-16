@@ -390,7 +390,9 @@ namespace reg
             }
             constexpr DWORD resized_wchar_buffer_size_bytes(DWORD requestedBytes) WI_NOEXCEPT
             {
-                return requestedBytes + static_cast<DWORD>(requestedBytes % sizeof(wchar_t));
+                // rounding up to an even byte count
+                static_assert(sizeof(wchar_t) == 2, "resized_wchar_buffer_size_bytes assumes a 2-byte wchar_t");
+                return (requestedBytes + 1) & ~static_cast<DWORD>(1);
             }
 
             // supports_trim_buffer is used to determine if the input buffer to read a registry value must be trimmed
@@ -680,18 +682,14 @@ namespace reg
 
                 // SysStringLen doesn't count the null-terminator, but our buffer size does
                 const bool original_string_length_too_small = (original_string_length + 1) < byteSize / sizeof(WCHAR);
-                if (original_string_length_too_small)
-                {
-                    // pass a null BSTR value because SysAllocStringLen will copy the contents of the original BSTR,
-                    // but in this case it's not long enough to copy the new length to be allocated
-                    string = nullptr;
-                }
 
                 // convert bytes to length (number of WCHAR's)
                 DWORD length_to_alloc = byteSize / sizeof(WCHAR);
                 // SysAllocStringLen adds a null, so subtract a wchar_t from the input length
                 length_to_alloc = length_to_alloc > 0 ? length_to_alloc - 1 : length_to_alloc;
-                const BSTR new_bstr{::SysAllocStringLen(string, length_to_alloc)};
+                // pass a null BSTR value when the original is too short for SysAllocStringLen to copy the new length from.
+                // 'string' is not modified until allocation succeeds, so the caller still owns the original on failure
+                const BSTR new_bstr{::SysAllocStringLen(original_string_length_too_small ? nullptr : original_string, length_to_alloc)};
                 RETURN_IF_NULL_ALLOC(new_bstr);
 
                 // copy back the original BSTR if it was too small for SysAllocStringLen
@@ -705,7 +703,7 @@ namespace reg
                 // if not transferring ownership, the caller will still own the original BSTR
                 if (transferringOwnership)
                 {
-                    ::SysFreeString(string);
+                    ::SysFreeString(original_string);
                 }
 
                 string = new_bstr;

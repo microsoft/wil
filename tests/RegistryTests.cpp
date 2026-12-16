@@ -252,21 +252,79 @@ void verify_registry_string_result(const std::wstring& value, const registry_str
 }
 #endif
 
-template <typename T, bool Named, bool PublicTry = false>
-HRESULT registry_scalar_read(HKEY key, size_t parser, size_t route, T& value)
+// Read routes are enum classes ending in 'count'. Each enumerator indexes the matching display-name array.
+template <typename Route>
+struct route_range
 {
-    if (route == 0 || route == 5)
+    struct iterator
+    {
+        size_t index;
+        Route operator*() const
+        {
+            return static_cast<Route>(index);
+        }
+        iterator& operator++()
+        {
+            ++index;
+            return *this;
+        }
+        bool operator!=(const iterator& other) const
+        {
+            return index != other.index;
+        }
+    };
+    iterator begin() const
+    {
+        return {0};
+    }
+    iterator end() const
+    {
+        return {static_cast<size_t>(Route::count)};
+    }
+};
+
+template <typename Route>
+constexpr route_range<Route> all_routes()
+{
+    return {};
+}
+
+template <typename Route, size_t N>
+constexpr const char* route_name(const char* const (&names)[N], Route route)
+{
+    static_assert(N == static_cast<size_t>(Route::count), "route display names must match the route enum");
+    return names[static_cast<size_t>(route)];
+}
+
+enum class registry_scalar_route
+{
+    view,              // reg_view_nothrow::get_value
+    named,             // get_value_string_nothrow / get_value_expanded_string_nothrow
+    generic,           // get_value_nothrow (REG_SZ only)
+    get,               // get_value_string<T> / get_value_expanded_string<T>, or reg_view::get_value
+    view_try,          // reg_view::try_get_value
+    view_preallocated, // reg_view_nothrow::get_value into an already-allocated buffer
+    named_try,         // try_get_value_string<T> / try_get_value_expanded_string<T>
+    generic_try,       // try_get_value<T> (REG_SZ only)
+    count
+};
+constexpr const char* registryScalarRoutes[]{"view", "named", "generic", "get", "view-try", "view-preallocated", "try", "generic-try"};
+
+template <typename T, bool Named, bool PublicTry = false>
+HRESULT registry_scalar_read(HKEY key, size_t parser, registry_scalar_route route, T& value)
+{
+    if (route == registry_scalar_route::view || route == registry_scalar_route::view_preallocated)
     {
         return wil::reg::reg_view_details::reg_view_nothrow{key}.get_value(nullptr, threeParserValue, value, threeParserTypes[parser]);
     }
     if constexpr (Named)
     {
-        if (route == 1)
+        if (route == registry_scalar_route::named)
         {
             return parser == 0 ? wil::reg::get_value_string_nothrow(key, threeParserValue, value)
                                : wil::reg::get_value_expanded_string_nothrow(key, threeParserValue, value);
         }
-        if (route == 2)
+        if (route == registry_scalar_route::generic)
         {
             return wil::reg::get_value_nothrow(key, threeParserValue, value);
         }
@@ -274,12 +332,12 @@ HRESULT registry_scalar_read(HKEY key, size_t parser, size_t route, T& value)
 #if defined(WIL_ENABLE_EXCEPTIONS)
     if constexpr (!Named && std::is_same_v<T, std::wstring>)
     {
-        if (route == 2)
+        if (route == registry_scalar_route::generic)
         {
             return wil::reg::get_value_nothrow(key, threeParserValue, &value);
         }
     }
-    if (route == 3)
+    if (route == registry_scalar_route::get)
     {
         if constexpr (Named || std::is_same_v<T, std::wstring>)
         {
@@ -291,7 +349,7 @@ HRESULT registry_scalar_read(HKEY key, size_t parser, size_t route, T& value)
             wil::reg::reg_view_details::reg_view{key}.get_value(nullptr, threeParserValue, value, threeParserTypes[parser]);
         }
     }
-    if (route == 4)
+    if (route == registry_scalar_route::view_try)
     {
         auto result =
             wil::reg::reg_view_details::reg_view{key}.template try_get_value<T>(nullptr, threeParserValue, threeParserTypes[parser]);
@@ -303,11 +361,12 @@ HRESULT registry_scalar_read(HKEY key, size_t parser, size_t route, T& value)
     }
     if constexpr (PublicTry)
     {
-        if (route == 6 || route == 7)
+        if (route == registry_scalar_route::named_try || route == registry_scalar_route::generic_try)
         {
-            auto result = route == 7 ? wil::reg::try_get_value<T>(key, threeParserValue)
-                                     : (parser == 0 ? wil::reg::try_get_value_string<T>(key, threeParserValue)
-                                                    : wil::reg::try_get_value_expanded_string<T>(key, threeParserValue));
+            auto result = route == registry_scalar_route::generic_try
+                              ? wil::reg::try_get_value<T>(key, threeParserValue)
+                              : (parser == 0 ? wil::reg::try_get_value_string<T>(key, threeParserValue)
+                                             : wil::reg::try_get_value_expanded_string<T>(key, threeParserValue));
             if (!result)
             {
                 return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
@@ -319,18 +378,18 @@ HRESULT registry_scalar_read(HKEY key, size_t parser, size_t route, T& value)
     return S_OK;
 }
 
-constexpr const char* registryScalarRoutes[]{"view", "named", "generic", "get", "view-try", "view-preallocated", "try", "generic-try"};
-
 template <bool Named, bool PublicTry = false>
-bool registry_scalar_route_supported(size_t parser, size_t route)
+bool registry_scalar_route_supported(size_t parser, registry_scalar_route route)
 {
-    if ((!Named && (route == 1 || (route == 2 && !PublicTry))) || (parser != 0 && (route == 2 || route == 7)) ||
-        (!PublicTry && route >= 6))
+    const bool genericRoute = route == registry_scalar_route::generic || route == registry_scalar_route::generic_try;
+    const bool publicTryRoute = route == registry_scalar_route::named_try || route == registry_scalar_route::generic_try;
+    if ((!Named && (route == registry_scalar_route::named || (route == registry_scalar_route::generic && !PublicTry))) ||
+        (parser != 0 && genericRoute) || (!PublicTry && publicTryRoute))
     {
         return false;
     }
 #if !defined(WIL_ENABLE_EXCEPTIONS)
-    if (route == 3 || route == 4 || route >= 6)
+    if (route == registry_scalar_route::get || route == registry_scalar_route::view_try || publicTryRoute)
     {
         return false;
     }
@@ -341,17 +400,18 @@ bool registry_scalar_route_supported(size_t parser, size_t route)
 template <typename T, bool Named = true, bool PublicTry = false>
 void registry_scalar_scenarios(const registry_string_scenario& scenario, size_t parser, const char* adapter)
 {
-    for (size_t route = 0; route < ARRAYSIZE(registryScalarRoutes); ++route)
+    for (auto route : all_routes<registry_scalar_route>())
     {
         if (!registry_scalar_route_supported<Named, PublicTry>(parser, route))
         {
             continue;
         }
-        DYNAMIC_SECTION(scenario.name << " / " << threeParserNames[parser] << " / " << adapter << " / " << registryScalarRoutes[route])
+        DYNAMIC_SECTION(
+            scenario.name << " / " << threeParserNames[parser] << " / " << adapter << " / " << route_name(registryScalarRoutes, route))
         {
             with_registry_string_scenario(scenario, parser, [&](HKEY key, const registry_string_payload& payload) {
                 T value{};
-                if (route == 5)
+                if (route == registry_scalar_route::view_preallocated)
                 {
                     REQUIRE_SUCCEEDED(wil::reg::reg_view_details::reg_value_type_info::resize_buffer_bytes(value, 8));
                 }
@@ -410,38 +470,53 @@ TEST_CASE("BasicRegistryTests::three_parser_payloads", "[registry][registry-thre
             {
 #if defined(__WIL_OLEAUTO_H_)
                 registry_scalar_scenarios<wil::unique_bstr>(scenario, parser, "unique_bstr");
-                for (size_t route = 0; route < (parser == 0 ? 5u : 2u); ++route)
+                enum class raw_bstr_route
                 {
+                    view,
+                    view_preallocated,
+                    generic_nothrow,
+                    generic_get,
+                    generic_try,
+                    count
+                };
+                constexpr const char* routes[]{"view", "view-preallocated", "generic-nothrow", "generic-get", "generic-try"};
+                for (auto route : all_routes<raw_bstr_route>())
+                {
+                    const bool viewRoute = route == raw_bstr_route::view || route == raw_bstr_route::view_preallocated;
+                    // the generic (type-deduced) readers only read REG_SZ
+                    if (parser != 0 && !viewRoute)
+                    {
+                        continue;
+                    }
 #if !defined(WIL_ENABLE_EXCEPTIONS)
-                    if (route >= 3)
+                    if (route == raw_bstr_route::generic_get || route == raw_bstr_route::generic_try)
                     {
                         continue;
                     }
 #endif
-                    constexpr const char* routes[]{"view", "view-preallocated", "generic-nothrow", "generic-get", "generic-try"};
-                    DYNAMIC_SECTION(scenario.name << " / " << threeParserNames[parser] << " / raw_bstr / " << routes[route])
+                    DYNAMIC_SECTION(scenario.name << " / " << threeParserNames[parser] << " / raw_bstr / " << route_name(routes, route))
                     {
                         with_registry_string_scenario(scenario, parser, [&](HKEY key, const registry_string_payload& payload) {
-                            BSTR value = route == 1 ? ::SysAllocStringLen(L"old", 3) : nullptr;
+                            BSTR value = route == raw_bstr_route::view_preallocated ? ::SysAllocStringLen(L"old", 3) : nullptr;
                             auto cleanup = wil::scope_exit([&] {
                                 ::SysFreeString(value);
                             });
-                            if (route == 1)
+                            if (route == raw_bstr_route::view_preallocated)
                             {
                                 REQUIRE(value != nullptr);
                             }
-                            if (route < 2)
+                            if (viewRoute)
                             {
                                 REQUIRE_SUCCEEDED(
                                     wil::reg::reg_view_details::reg_view_nothrow{key}.get_value(
                                         nullptr, threeParserValue, value, threeParserTypes[parser]));
                             }
-                            else if (route == 2)
+                            else if (route == raw_bstr_route::generic_nothrow)
                             {
                                 REQUIRE_SUCCEEDED(wil::reg::get_value_nothrow(key, threeParserValue, &value));
                             }
 #if defined(WIL_ENABLE_EXCEPTIONS)
-                            else if (route == 3)
+                            else if (route == raw_bstr_route::generic_get)
                             {
                                 value = wil::reg::get_value<BSTR>(key, threeParserValue);
                             }
@@ -489,25 +564,34 @@ TEST_CASE("BasicRegistryTests::three_parser_payloads", "[registry][registry-thre
                 }
 #endif
 #if WIL_USE_STL && defined(WIL_ENABLE_EXCEPTIONS)
-                for (size_t route = 0; route < 4; ++route)
+                enum class multi_vector_route
                 {
-                    constexpr const char* routes[]{"get", "try", "generic-get", "generic-try"};
-                    DYNAMIC_SECTION(scenario.name << " / REG_MULTI_SZ / wstring_vector / " << routes[route])
+                    named_get,
+                    named_try,
+                    generic_get,
+                    generic_try,
+                    count
+                };
+                constexpr const char* routes[]{"get", "try", "generic-get", "generic-try"};
+                for (auto route : all_routes<multi_vector_route>())
+                {
+                    DYNAMIC_SECTION(scenario.name << " / REG_MULTI_SZ / wstring_vector / " << route_name(routes, route))
                     {
                         with_registry_string_scenario(scenario, parser, [&](HKEY key, const registry_string_payload& payload) {
                             std::vector<std::wstring> value;
-                            if (route == 0)
+                            if (route == multi_vector_route::named_get)
                             {
                                 value = wil::reg::get_value_multistring(key, threeParserValue);
                             }
-                            else if (route == 2)
+                            else if (route == multi_vector_route::generic_get)
                             {
                                 value = wil::reg::get_value<std::vector<std::wstring>>(key, threeParserValue);
                             }
                             else
                             {
-                                auto result = route == 1 ? wil::reg::try_get_value_multistring(key, threeParserValue)
-                                                         : wil::reg::try_get_value<std::vector<std::wstring>>(key, threeParserValue);
+                                auto result = route == multi_vector_route::named_try
+                                                  ? wil::reg::try_get_value_multistring(key, threeParserValue)
+                                                  : wil::reg::try_get_value<std::vector<std::wstring>>(key, threeParserValue);
                                 REQUIRE(result.has_value());
                                 value = std::move(*result);
                             }
@@ -627,13 +711,14 @@ void registry_scalar_failures(size_t parser, const char* adapter)
 {
     for (const char* failure : {"extreme-overflow", "retry-error"})
     {
-        for (size_t route = 0; route < ARRAYSIZE(registryScalarRoutes); ++route)
+        for (auto route : all_routes<registry_scalar_route>())
         {
             if (!registry_scalar_route_supported<Named, PublicTry>(parser, route))
             {
                 continue;
             }
-            DYNAMIC_SECTION(failure << " / " << threeParserNames[parser] << " / " << adapter << " / " << registryScalarRoutes[route])
+            DYNAMIC_SECTION(
+                failure << " / " << threeParserNames[parser] << " / " << adapter << " / " << route_name(registryScalarRoutes, route))
             {
                 const bool overflow = strcmp(failure, "extreme-overflow") == 0;
                 const bool retryError = strcmp(failure, "retry-error") == 0;
@@ -697,7 +782,7 @@ void registry_scalar_failures(size_t parser, const char* adapter)
                 }));
 #endif
                 T value{};
-                if (route == 5)
+                if (route == registry_scalar_route::view_preallocated)
                 {
                     REQUIRE_SUCCEEDED(wil::reg::reg_view_details::reg_value_type_info::resize_buffer_bytes(value, 8));
                 }
@@ -730,7 +815,7 @@ void registry_scalar_failures(size_t parser, const char* adapter)
                 {
                     REQUIRE(hugeAllocations == 0);
                 }
-                if (route == 5 && overflow)
+                if (route == registry_scalar_route::view_preallocated && overflow)
                 {
                     REQUIRE(wil::reg::reg_view_details::reg_value_type_info::get_buffer(value) == oldBuffer);
                 }
@@ -745,7 +830,7 @@ void registry_scalar_type_rejection(size_t parser, const char* adapter)
     REQUIRE_SUCCEEDED(wil::reg::create_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, key, wil::reg::key_access::readwrite));
     for (DWORD stored : {REG_DWORD, REG_BINARY})
     {
-        for (size_t route = 0; route < ARRAYSIZE(registryScalarRoutes); ++route)
+        for (auto route : all_routes<registry_scalar_route>())
         {
             if (!registry_scalar_route_supported<Named, PublicTry>(parser, route))
             {
@@ -753,7 +838,7 @@ void registry_scalar_type_rejection(size_t parser, const char* adapter)
             }
             DYNAMIC_SECTION(
                 "type-mismatch-" << (stored == REG_DWORD ? "dword" : "binary") << " / " << threeParserNames[parser] << " / "
-                                 << adapter << " / " << registryScalarRoutes[route])
+                                 << adapter << " / " << route_name(registryScalarRoutes, route))
             {
                 constexpr DWORD data = 123;
                 REQUIRE(
@@ -768,7 +853,7 @@ void registry_scalar_type_rejection(size_t parser, const char* adapter)
                     }
                 });
 #endif
-                if (route == 5)
+                if (route == registry_scalar_route::view_preallocated)
                 {
                     REQUIRE_SUCCEEDED(wil::reg::reg_view_details::reg_value_type_info::resize_buffer_bytes(value, 8));
                 }
@@ -821,15 +906,29 @@ TEST_CASE("BasicRegistryTests::three_parser_failure_paths", "[registry][registry
 #endif
     }
 #if defined(__WIL_OBJBASE_H_)
+    enum class retry_route
+    {
+        raw_named,
+        raw_view,
+        named,
+        generic,
+        count
+    };
+    constexpr const char* retryRoutes[]{"raw-named", "raw-view", "named", "generic"};
     for (size_t parser = 0; parser < ARRAYSIZE(threeParserTypes); ++parser)
     {
-        for (size_t route = 0; route < (parser == 2 ? 4u : 2u); ++route)
+        for (auto route : all_routes<retry_route>())
         {
-            const bool parsed = route >= 2;
-            const bool generic = route % 2 != 0;
-            const char* name = parsed ? (generic ? "generic" : "named") : (generic ? "raw-view" : "raw-named");
+            const bool parsed = route == retry_route::named || route == retry_route::generic;
+            const bool generic = route == retry_route::raw_view || route == retry_route::generic;
+            // the parsed (multistring) readers only apply to REG_MULTI_SZ
+            if (parsed && parser != 2)
+            {
+                continue;
+            }
             DYNAMIC_SECTION(
-                "retry-error / " << threeParserNames[parser] << " / " << (parsed ? "cotaskmem_array" : "cotaskmem_bytes") << " / " << name)
+                "retry-error / " << threeParserNames[parser] << " / " << (parsed ? "cotaskmem_array" : "cotaskmem_bytes") << " / "
+                                 << route_name(retryRoutes, route))
             {
                 size_t reads = 0;
                 size_t allocations = 0;
@@ -901,21 +1000,32 @@ TEST_CASE("BasicRegistryTests::three_parser_stored_types", "[registry][registry-
     }
     wil::unique_hkey key;
     REQUIRE_SUCCEEDED(wil::reg::create_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, key, wil::reg::key_access::readwrite));
+    enum class multi_route
+    {
+        named_nothrow,
+        generic_nothrow,
+        named_get,
+        named_try,
+        generic_get,
+        generic_try,
+        count
+    };
+    constexpr const char* multiRoutes[]{"named", "generic", "get", "try", "generic-get", "generic-try"};
     for (DWORD stored : {REG_DWORD, REG_BINARY})
     {
-        for (size_t route = 0; route < 6; ++route)
+        for (auto route : all_routes<multi_route>())
         {
+            const bool nothrowRoute = route == multi_route::named_nothrow || route == multi_route::generic_nothrow;
 #if !defined(WIL_ENABLE_EXCEPTIONS)
-            if (route >= 2)
+            if (!nothrowRoute)
             {
                 continue;
             }
 #endif
-            const char* adapter = route < 2 ? "cotaskmem_array" : "wstring_vector";
-            constexpr const char* routes[]{"named", "generic", "get", "try", "generic-get", "generic-try"};
+            const char* adapter = nothrowRoute ? "cotaskmem_array" : "wstring_vector";
             DYNAMIC_SECTION(
                 "type-mismatch-" << (stored == REG_DWORD ? "dword" : "binary") << " / REG_MULTI_SZ / " << adapter << " / "
-                                 << routes[route])
+                                 << route_name(multiRoutes, route))
             {
                 constexpr DWORD data = 123;
                 REQUIRE(
@@ -923,26 +1033,27 @@ TEST_CASE("BasicRegistryTests::three_parser_stored_types", "[registry][registry-
                     ::RegSetValueExW(key.get(), threeParserValue, 0, stored, reinterpret_cast<const BYTE*>(&data), sizeof(data)));
                 HRESULT hr = S_OK;
 #if defined(__WIL_OBJBASE_H_)
-                if (route < 2)
+                if (nothrowRoute)
                 {
                     wil::unique_cotaskmem_array_ptr<wil::unique_cotaskmem_string> value;
-                    hr = route == 0 ? wil::reg::get_value_multistring_nothrow(key.get(), threeParserValue, value)
-                                    : wil::reg::get_value_nothrow(key.get(), threeParserValue, value);
+                    hr = route == multi_route::named_nothrow
+                             ? wil::reg::get_value_multistring_nothrow(key.get(), threeParserValue, value)
+                             : wil::reg::get_value_nothrow(key.get(), threeParserValue, value);
                 }
 #endif
 #if WIL_USE_STL && defined(WIL_ENABLE_EXCEPTIONS)
-                if (route >= 2)
+                if (!nothrowRoute)
                 {
                     hr = wil::ResultFromException([&] {
-                        if (route == 2)
+                        if (route == multi_route::named_get)
                         {
                             wil::reg::get_value_multistring(key.get(), threeParserValue);
                         }
-                        else if (route == 3)
+                        else if (route == multi_route::named_try)
                         {
                             wil::reg::try_get_value_multistring(key.get(), threeParserValue);
                         }
-                        else if (route == 4)
+                        else if (route == multi_route::generic_get)
                         {
                             wil::reg::get_value<std::vector<std::wstring>>(key.get(), threeParserValue);
                         }
@@ -1037,17 +1148,27 @@ TEST_CASE("BasicRegistryTests::three_parser_stored_types", "[registry][registry-
 //----------------------------------------------------------------------------------------------------------------------
 TEST_CASE("BasicRegistryTests::three_parser_vector_failures", "[registry][registry-three-parser]")
 {
+    enum class vector_route
+    {
+        named_get,
+        named_try,
+        generic_get,
+        generic_try,
+        raw_view,
+        count
+    };
+    constexpr const char* vectorRoutes[]{"get", "try", "generic-get", "generic-try", "raw-view"};
     for (size_t parser = 0; parser < ARRAYSIZE(threeParserTypes); ++parser)
     {
-        for (size_t route = 0; route < 5; ++route)
+        for (auto route : all_routes<vector_route>())
         {
-            if (parser != 2 && route != 4)
+            // the parsed (multistring) readers only apply to REG_MULTI_SZ
+            if (parser != 2 && route != vector_route::raw_view)
             {
                 continue;
             }
-            constexpr const char* routes[]{"get", "try", "generic-get", "generic-try", "raw-view"};
-            const char* adapter = route == 4 ? "vector_bytes" : "wstring_vector";
-            DYNAMIC_SECTION("retry-error / " << threeParserNames[parser] << " / " << adapter << " / " << routes[route])
+            const char* adapter = route == vector_route::raw_view ? "vector_bytes" : "wstring_vector";
+            DYNAMIC_SECTION("retry-error / " << threeParserNames[parser] << " / " << adapter << " / " << route_name(vectorRoutes, route))
             {
                 size_t reads = 0;
                 witest::detoured_thread_function<&::RegGetValueW> read;
@@ -1063,19 +1184,20 @@ TEST_CASE("BasicRegistryTests::three_parser_vector_failures", "[registry][regist
                 std::vector<std::wstring> strings;
                 HRESULT hr = S_OK;
                 const auto exceptionHr = wil::ResultFromException([&] {
-                    if (route == 4)
+                    if (route == vector_route::raw_view)
                     {
                         hr = wil::reg::reg_view_details::reg_view_nothrow{HKEY_CURRENT_USER}.get_value(
                             nullptr, threeParserValue, raw, threeParserTypes[parser]);
                     }
-                    else if (route == 0 || route == 2)
+                    else if (route == vector_route::named_get || route == vector_route::generic_get)
                     {
-                        strings = route == 0 ? wil::reg::get_value_multistring(HKEY_CURRENT_USER, threeParserValue)
-                                             : wil::reg::get_value<std::vector<std::wstring>>(HKEY_CURRENT_USER, threeParserValue);
+                        strings = route == vector_route::named_get
+                                      ? wil::reg::get_value_multistring(HKEY_CURRENT_USER, threeParserValue)
+                                      : wil::reg::get_value<std::vector<std::wstring>>(HKEY_CURRENT_USER, threeParserValue);
                     }
                     else
                     {
-                        auto result = route == 1
+                        auto result = route == vector_route::named_try
                                           ? wil::reg::try_get_value_multistring(HKEY_CURRENT_USER, threeParserValue)
                                           : wil::reg::try_get_value<std::vector<std::wstring>>(HKEY_CURRENT_USER, threeParserValue);
                         if (!result)
@@ -8798,3 +8920,88 @@ TEST_CASE("BasicRegistryTests::odd_size_string_drops_trailing_byte", "[registry]
     }
 #endif
 }
+#if defined(__WIL_OLEAUTO_H_)
+namespace
+{
+constexpr auto* bstrResizeValueName = L"BstrResizeValue";
+constexpr wchar_t bstrResizeData[] = L"a value longer than the original BSTR";
+
+// Reads into a short, pre-populated BSTR so WIL must allocate a larger BSTR without copying from the original.
+// The original must be freed exactly once on success and left with the caller if the allocation fails.
+template <typename GetFn>
+void verify_bstr_resize_ownership(bool failAllocation, GetFn&& getValue)
+{
+    wil::unique_hkey hkey;
+    REQUIRE_SUCCEEDED(wil::reg::create_unique_key_nothrow(HKEY_CURRENT_USER, testSubkey, hkey, wil::reg::key_access::readwrite));
+    REQUIRE_SUCCEEDED(wil::reg::set_value_string_nothrow(hkey.get(), bstrResizeValueName, bstrResizeData));
+
+    wil::unique_bstr value{::SysAllocString(L"old")};
+    const BSTR original = value.get();
+    REQUIRE(original != nullptr);
+
+    bool active = false;
+    size_t originalFrees = 0;
+    witest::detoured_thread_function<&::SysFreeString> freeDetour;
+    REQUIRE_SUCCEEDED(freeDetour.reset([&](BSTR string) {
+        if (active && string == original)
+        {
+            ++originalFrees;
+        }
+        ::SysFreeString(string);
+    }));
+    bool failNextAllocation = failAllocation;
+    witest::detoured_thread_function<&::SysAllocStringLen> allocDetour;
+    REQUIRE_SUCCEEDED(allocDetour.reset([&](const OLECHAR* data, UINT length) -> BSTR {
+        if (active && failNextAllocation)
+        {
+            failNextAllocation = false;
+            return nullptr;
+        }
+        return ::SysAllocStringLen(data, length);
+    }));
+
+    active = true;
+    const HRESULT hr = getValue(hkey.get(), value);
+    active = false;
+
+    if (failAllocation)
+    {
+        REQUIRE(hr == E_OUTOFMEMORY);
+        REQUIRE(value.get() == original);
+        REQUIRE(originalFrees == 0);
+    }
+    else
+    {
+        REQUIRE_SUCCEEDED(hr);
+        REQUIRE(originalFrees == 1);
+        REQUIRE(::SysStringLen(value.get()) == ARRAYSIZE(bstrResizeData) - 1);
+        REQUIRE(0 == wcscmp(value.get(), bstrResizeData));
+    }
+}
+} // namespace
+
+//----------------------------------------------------------------------------------------------------------------------
+// BasicRegistryTests::bstr_resize_ownership
+// Coverage: growing a pre-populated BSTR (raw BSTR reg_view reads and the unique_bstr named readers, which use the
+// raw BSTR path) frees the original exactly once, and leaves it owned by the caller when the allocation fails.
+//----------------------------------------------------------------------------------------------------------------------
+TEST_CASE("BasicRegistryTests::bstr_resize_ownership", "[registry]")
+{
+    for (const bool failAllocation : {false, true})
+    {
+        DYNAMIC_SECTION("get_value_string_nothrow(unique_bstr) / failAllocation=" << failAllocation)
+        {
+            verify_bstr_resize_ownership(failAllocation, [](HKEY key, wil::unique_bstr& output) {
+                return wil::reg::get_value_string_nothrow(key, bstrResizeValueName, output);
+            });
+        }
+
+        DYNAMIC_SECTION("reg_view_nothrow::get_value(BSTR) / failAllocation=" << failAllocation)
+        {
+            verify_bstr_resize_ownership(failAllocation, [](HKEY key, wil::unique_bstr& output) {
+                return wil::reg::reg_view_details::reg_view_nothrow{key}.get_value(nullptr, bstrResizeValueName, *output.addressof());
+            });
+        }
+    }
+}
+#endif // #if defined(__WIL_OLEAUTO_H_)
